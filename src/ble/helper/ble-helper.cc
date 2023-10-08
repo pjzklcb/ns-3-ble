@@ -202,10 +202,14 @@ BleHelper::Install(NodeContainer c)
         devices.Add(anandi);
         Ptr<BlePhy> sfp = Create<BlePhy>();
         Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
-        if (m_spectrumModel == 0)
-            m_spectrumModel = sfp->GetRxSpectrumModel();
-        else
+        if (m_spectrumModel)
+        {
             sfp->SetRxSpectrumModel(m_spectrumModel);
+        }
+        else
+        {    
+            m_spectrumModel = sfp->GetRxSpectrumModel();
+        }
         anandi->SetPhy(sfp);
         anandi->SetLinkController(blc);
         anandi->SetAddress(Mac16Address::Allocate());
@@ -303,7 +307,7 @@ BleHelper::EnablePcapInternal(std::string prefix,
     // NetDevice type
     //
     Ptr<BleNetDevice> device = nd->GetObject<BleNetDevice>();
-    if (device == 0)
+    if (!device)
     {
         NS_LOG_INFO("BleHelper::EnablePcapInternal(): Device " << device
                                                                << " not of type ns3::BleNetDevice");
@@ -349,7 +353,7 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
     std::ostringstream oss;
 
     Ptr<BleNetDevice> device = nd->GetObject<BleNetDevice>();
-    if (device == 0)
+    if (!device)
     {
         NS_LOG_INFO("BleHelper::EnableAsciiInternal(): Device "
                     << device << " not of type ns3::BleNetDevice");
@@ -368,7 +372,7 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
     // since there will be one file per context and therefore the context would
     // be redundant.
     //
-    if (stream == 0)
+    if (!stream)
     {
         //
         // Set up an output stream object to deal with private ofstream copy

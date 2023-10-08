@@ -125,10 +125,14 @@ BleBBManager::SetCurrentPacket(Ptr<Packet> packet)
 void
 BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
 {
-    if (lm == 0)
-        NS_ASSERT(this->GetPhyState() == BlePhy::State::IDLE);
+    if (lm)
+    {
+        NS_ASSERT(this->m_activeLinkManager);
+    }
     else
-        NS_ASSERT(this->m_activeLinkManager == 0);
+    {
+        NS_ASSERT(this->GetPhyState() == BlePhy::State::IDLE);
+    }
     this->m_activeLinkManager = lm;
 }
 
@@ -146,8 +150,8 @@ void
 BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
 {
     NS_LOG_FUNCTION(this << linkManager);
-    NS_ASSERT(linkManager->GetAssociatedLink() != 0);
-    if (linkManager->GetAssociatedLink()->GetMaster() == 0)
+    NS_ASSERT(linkManager->GetAssociatedLink());
+    if (!linkManager->GetAssociatedLink()->GetMaster())
     {
         // Link has no master set, this BBManager becomes master
         linkManager->GetAssociatedLink()->SetMaster(Ptr<BleBBManager>(this));
@@ -183,7 +187,7 @@ BleBBManager::CreateLinkScheduledMultipleNodes(std::list<Ptr<BleBBManager>> othe
 
     // Manage my LinkManager
     Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
-    NS_ASSERT(myLinkManager->GetQueue() != 0);
+    NS_ASSERT(myLinkManager->GetQueue());
 
     myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
     myLinkManager->SetUsedChannels((chmap));
@@ -230,7 +234,7 @@ BleBBManager::CreateLinkScheduled(Ptr<BleBBManager> otherBBManager,
     Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
     Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
 
-    NS_ASSERT(myLinkManager->GetQueue() != 0);
+    NS_ASSERT(myLinkManager->GetQueue());
 
     myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
     otherLinkManager->SetBBManager(otherBBManager);
@@ -272,7 +276,7 @@ BleBBManager::CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role 
     Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
     Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
 
-    NS_ASSERT(myLinkManager->GetQueue() != 0);
+    NS_ASSERT(myLinkManager->GetQueue());
 
     myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
     otherLinkManager->SetBBManager(otherBBManager);
@@ -323,8 +327,8 @@ BleBBManager::LinkExists(Ptr<BleLink> link)
     for (it = m_linkManagers.begin(); it != m_linkManagers.end(); ++it)
     {
         Ptr<BleLinkManager> lm = *it;
-        NS_ASSERT(lm->GetAssociatedLink() != 0);
-        NS_ASSERT(link != 0);
+        NS_ASSERT(lm->GetAssociatedLink());
+        NS_ASSERT(link);
         if (lm->GetAssociatedLink() == link)
         {
             return true;
@@ -369,9 +373,9 @@ BleBBManager::LinkExists(Mac16Address address)
         for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
         {
             Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm != 0);
+            NS_ASSERT(bbm);
             Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd != 0);
+            NS_ASSERT(nd);
             if (nd->GetAddress16() == address &&
                 temp->GetLinkType() != BleLink::LinkType::BROADCAST)
             {
@@ -398,9 +402,9 @@ BleBBManager::GetLinkManager(Mac16Address address)
         for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
         {
             Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm != 0);
+            NS_ASSERT(bbm);
             Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd != 0);
+            NS_ASSERT(nd);
             if (nd->GetAddress16() == address &&
                 temp->GetLinkType() != BleLink::LinkType::BROADCAST)
             {
@@ -429,9 +433,9 @@ BleBBManager::GetLink(Mac16Address address)
         for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
         {
             Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm != 0);
+            NS_ASSERT(bbm);
             Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd != 0);
+            NS_ASSERT(nd);
             if (nd->GetAddress16() == address &&
                 temp->GetLinkType() != BleLink::LinkType::BROADCAST)
             {
