@@ -114,7 +114,7 @@ BleHelper::EnableLogComponents(void)
         LogComponentEnable("BlePhy", LOG_LEVEL_ALL);
         LogComponentEnable("BleApplication", LOG_LEVEL_ALL);
         LogComponentEnable("BleHelper", LOG_LEVEL_ALL);
-        // LogComponentEnable ("BleMacHeader", LOG_LEVEL_ALL);
+        // LogComponentEnable ("BleLinkLayerHeader", LOG_LEVEL_ALL);
         // LogComponentEnable ("BleSpectrumSignalParameters", LOG_LEVEL_ALL);
     }
     else if (enableWarn)
@@ -145,7 +145,7 @@ BleHelper::EnableLogComponents(void)
         LogComponentEnable("BlePhy", LOG_LEVEL_INFO);
         LogComponentEnable("BleApplication", LOG_LEVEL_INFO);
         LogComponentEnable("BleHelper", LOG_LEVEL_INFO);
-        // LogComponentEnable ("BleMacHeader", LOG_LEVEL_ALL);
+        // LogComponentEnable ("BleLinkLayerHeader", LOG_LEVEL_ALL);
         // LogComponentEnable ("BleSpectrumSignalParameters", LOG_LEVEL_ALL);
     }
 }

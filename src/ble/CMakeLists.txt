@@ -4,10 +4,13 @@ set(source_files
     model/ble-spectrum-signal-parameters.cc
     model/ble-net-device.cc
     model/ble-bb-manager.cc
+    model/ble-air-interface-packet.cc
+    model/ble-phy-channel-pdu.cc
     model/ble-link.cc
     model/ble-link-controller.cc
     model/ble-link-manager.cc
-    model/ble-mac-header.cc
+    model/ble-link-layer-header.cc
+    model/ble-link-layer-trailer.cc
     model/ble-application.cc
     helper/ble-helper.cc
 )
@@ -19,10 +22,13 @@ set(header_files
     model/ble-spectrum-signal-parameters.h
     model/ble-net-device.h
     model/ble-bb-manager.h
+    model/ble-air-interface-packet.h
+    model/ble-phy-channel-pdu.h
     model/ble-link.h
     model/ble-link-controller.h
     model/ble-link-manager.h
-    model/ble-mac-header.h
+    model/ble-link-layer-header.h
+    model/ble-link-layer-trailer.h
     model/ble-application.h
     helper/ble-helper.h
 )

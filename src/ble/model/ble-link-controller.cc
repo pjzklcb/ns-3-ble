@@ -277,7 +277,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
         if (receptionError) // Error during packet reception,
         {
             // Ber was too high
-            BleMacHeader bmh;
+            BleLinkLayerHeader bmh;
             packet->PeekHeader(bmh);
 
             // Ignore broadcast for error callback
@@ -295,7 +295,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
         }
         else
         {
-            BleMacHeader bmh;
+            BleLinkLayerHeader bmh;
             Ptr<BleLinkManager> lm = this->GetBBManager()->GetActiveLinkManager();
             NS_ASSERT(lm != 0);
             packet->PeekHeader(bmh);

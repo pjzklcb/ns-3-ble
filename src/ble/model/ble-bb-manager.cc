@@ -472,7 +472,7 @@ BleBBManager::HandlePacket()
         Ptr<Packet> packet = item->GetPacket();
 
         // Check dest address in header and get a link to the address
-        BleMacHeader macheader;
+        BleLinkLayerHeader macheader;
         packet->PeekHeader(macheader);
         Mac16Address destAddr = macheader.GetDestAddr();
         NS_LOG_INFO("Destination addr of current packet: " << destAddr);

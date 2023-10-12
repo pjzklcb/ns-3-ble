@@ -24,7 +24,7 @@
  *   github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
  */
 
-#include "ble-mac-header.h"
+#include "ble-link-layer-header.h"
 
 #include <ns3/address-utils.h>
 #include <ns3/log.h>
@@ -35,21 +35,21 @@
 namespace ns3
 {
 
-NS_OBJECT_ENSURE_REGISTERED(BleMacHeader);
-NS_LOG_COMPONENT_DEFINE("BleMacHeader");
+NS_OBJECT_ENSURE_REGISTERED(BleLinkLayerHeader);
+NS_LOG_COMPONENT_DEFINE("BleLinkLayerHeader");
 
 TypeId
-BleMacHeader::GetTypeId(void)
+BleLinkLayerHeader::GetTypeId(void)
 {
     static TypeId tid =
-        TypeId("ns3::BleMacHeader")
+        TypeId("ns3::BleLinkLayerHeader")
             .SetParent<Header>()
             .SetGroupName("BLE")
-            .AddConstructor<BleMacHeader>();
+            .AddConstructor<BleLinkLayerHeader>();
     return tid;
 }
 
-BleMacHeader::BleMacHeader()
+BleLinkLayerHeader::BleLinkLayerHeader()
 {
     NS_LOG_FUNCTION(this);
     SetNESN(0);
@@ -61,7 +61,7 @@ BleMacHeader::BleMacHeader()
     SetDestAddr("00:00");
 }
 
-BleMacHeader::~BleMacHeader()
+BleLinkLayerHeader::~BleLinkLayerHeader()
 {
     NS_LOG_FUNCTION(this);
 }
@@ -70,129 +70,129 @@ BleMacHeader::~BleMacHeader()
  * Getters And Setters
  */
 Mac16Address
-BleMacHeader::GetSrcAddr(void) const
+BleLinkLayerHeader::GetSrcAddr(void) const
 {
     NS_LOG_FUNCTION(this << m_src_addr);
     return (m_src_addr);
 }
 
 Mac16Address
-BleMacHeader::GetDestAddr(void) const
+BleLinkLayerHeader::GetDestAddr(void) const
 {
     NS_LOG_FUNCTION(this << m_dest_addr);
     return (m_dest_addr);
 }
 
 uint16_t
-BleMacHeader::GetProtocol(void) const
+BleLinkLayerHeader::GetProtocol(void) const
 {
     NS_LOG_FUNCTION(this << m_protocol);
     return (m_protocol);
 }
 
 void
-BleMacHeader::SetLLID(uint8_t llid)
+BleLinkLayerHeader::SetLLID(uint8_t llid)
 {
     m_llid = llid;
 }
 
 void
-BleMacHeader::SetLength(uint8_t length)
+BleLinkLayerHeader::SetLength(uint8_t length)
 {
     NS_LOG_FUNCTION(this);
     m_length = length;
 }
 
 uint8_t
-BleMacHeader::GetLLID(void) const
+BleLinkLayerHeader::GetLLID(void) const
 {
     NS_LOG_FUNCTION(this);
     return m_llid;
 }
 
 uint8_t
-BleMacHeader::GetLength(void) const
+BleLinkLayerHeader::GetLength(void) const
 {
     NS_LOG_FUNCTION(this);
     return m_length;
 }
 
 void
-BleMacHeader::SetNESN(bool nesn)
+BleLinkLayerHeader::SetNESN(bool nesn)
 {
     NS_LOG_FUNCTION(this);
     m_nesn = nesn;
 }
 
 bool
-BleMacHeader::GetNESN(void) const
+BleLinkLayerHeader::GetNESN(void) const
 {
     return m_nesn;
 }
 
 void
-BleMacHeader::SetSN(bool sn)
+BleLinkLayerHeader::SetSN(bool sn)
 {
     NS_LOG_FUNCTION(this);
     m_sn = sn;
 }
 
 bool
-BleMacHeader::GetSN(void) const
+BleLinkLayerHeader::GetSN(void) const
 {
     return m_sn;
 }
 
 void
-BleMacHeader::SetMD(bool md)
+BleLinkLayerHeader::SetMD(bool md)
 {
     NS_LOG_FUNCTION(this);
     m_md = md;
 }
 
 bool
-BleMacHeader::GetMD(void) const
+BleLinkLayerHeader::GetMD(void) const
 {
     return m_md;
 }
 
 void
-BleMacHeader::SetSrcAddr(Mac16Address addr)
+BleLinkLayerHeader::SetSrcAddr(Mac16Address addr)
 {
     NS_LOG_FUNCTION(this << addr);
     m_src_addr = addr;
 }
 
 void
-BleMacHeader::SetDestAddr(Mac16Address addr)
+BleLinkLayerHeader::SetDestAddr(Mac16Address addr)
 {
     NS_LOG_FUNCTION(this << addr);
     m_dest_addr = addr;
 }
 
 void
-BleMacHeader::SetProtocol(uint16_t protocol)
+BleLinkLayerHeader::SetProtocol(uint16_t protocol)
 {
     NS_LOG_FUNCTION(this << protocol);
     m_protocol = protocol;
 }
 
 std::string
-BleMacHeader::GetName(void) const
+BleLinkLayerHeader::GetName(void) const
 {
     NS_LOG_FUNCTION(this);
     return "Ble MAC Header";
 }
 
 TypeId
-BleMacHeader::GetInstanceTypeId(void) const
+BleLinkLayerHeader::GetInstanceTypeId(void) const
 {
     NS_LOG_FUNCTION(this);
     return GetTypeId();
 }
 
 void
-BleMacHeader::Print(std::ostream& os) const
+BleLinkLayerHeader::Print(std::ostream& os) const
 {
     NS_LOG_FUNCTION(this);
 
@@ -201,7 +201,7 @@ BleMacHeader::Print(std::ostream& os) const
 }
 
 uint32_t
-BleMacHeader::GetSerializedSize(void) const
+BleLinkLayerHeader::GetSerializedSize(void) const
 {
     NS_LOG_FUNCTION(this);
 
@@ -209,7 +209,7 @@ BleMacHeader::GetSerializedSize(void) const
 }
 
 void
-BleMacHeader::Serialize(Buffer::Iterator start) const
+BleLinkLayerHeader::Serialize(Buffer::Iterator start) const
 {
     NS_LOG_FUNCTION(this);
     Buffer::Iterator i = start;
@@ -222,7 +222,7 @@ BleMacHeader::Serialize(Buffer::Iterator start) const
 }
 
 uint32_t
-BleMacHeader::Deserialize(Buffer::Iterator start)
+BleLinkLayerHeader::Deserialize(Buffer::Iterator start)
 {
     NS_LOG_FUNCTION(this);
 

@@ -57,7 +57,7 @@ class SpectrumErrorModel;
 class BleBBManager;
 class BleLinkManager;
 class BleLinkController;
-class BleMacHeader;
+class BleLinkLayerHeader;
 
 /**
  * \ingroup ble

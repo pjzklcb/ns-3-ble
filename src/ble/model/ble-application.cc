@@ -155,7 +155,7 @@ BleApplication::HandleBle(Ptr<Socket> socket)
     while (pkt = socket->Recv())
     {
         Ptr<Packet> pack = pkt->Copy();
-        BleMacHeader mac;
+        BleLinkLayerHeader mac;
         pack->PeekHeader(mac);
         PacketSocketAddress destination;
         destination.SetProtocol(0);

@@ -24,8 +24,8 @@
  *   github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
  */
 
-#ifndef BLE_MAC_HEADER_H
-#define BLE_MAC_HEADER_H
+#ifndef BLE_LINK_LAYER_HEADER_H
+#define BLE_LINK_LAYER_HEADER_H
 
 #include <ns3/header.h>
 #include <ns3/mac16-address.h>
@@ -37,12 +37,12 @@ namespace ns3
  * \ingroup ble
  * Represent the Mac Header
  * */
-class BleMacHeader : public Header
+class BleLinkLayerHeader : public Header
 {
   public:
-    BleMacHeader(void);
+    BleLinkLayerHeader(void);
 
-    ~BleMacHeader(void);
+    ~BleLinkLayerHeader(void);
 
     Mac16Address GetDestAddr(void) const;
     Mac16Address GetSrcAddr(void) const;
@@ -87,8 +87,8 @@ class BleMacHeader : public Header
     uint8_t m_llid;   // this is only 2 bits
     uint8_t m_length; // 5 bits long
     uint8_t m_rfu;    // 6 bits reserved for future use
-};                    // BleMacHeader
+};                    // BleLinkLayerHeader
 
 }; // namespace ns3
 
-#endif /* BLE_MAC_HEADER_H */
+#endif /* BLE_LINK_LAYER_HEADER_H */

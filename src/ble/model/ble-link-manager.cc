@@ -759,7 +759,7 @@ BleLinkManager::SendNextPacket()
             NS_ASSERT(m_queue != 0);
             if (!(m_queue->IsEmpty()))
             {
-                BleMacHeader bmh1;
+                BleLinkLayerHeader bmh1;
                 Ptr<QueueItem> item = m_queue->Dequeue();
                 NS_ASSERT(item);
                 NS_LOG_DEBUG("New packet set as current packet. "
@@ -802,7 +802,7 @@ BleLinkManager::SendNextPacket()
                 //   - If I don't answer, connection can be considered lost
                 //   - I need to ack received packet
                 {
-                    BleMacHeader bmh2;
+                    BleLinkLayerHeader bmh2;
                     Ptr<Packet> dummyPacket = Create<Packet>();
                     bmh2.SetLength(0);
                     bmh2.SetLLID(0b01);
@@ -824,7 +824,7 @@ BleLinkManager::SendNextPacket()
 
         if (!this->GetCurrentPacket() == 0)
         {
-            BleMacHeader bmh3;
+            BleLinkLayerHeader bmh3;
             this->GetCurrentPacket()->PeekHeader(bmh3);
             NS_LOG_INFO("Src Addr for current packet: " << bmh3.GetSrcAddr()
                                                         << " Dest address for current packet: "

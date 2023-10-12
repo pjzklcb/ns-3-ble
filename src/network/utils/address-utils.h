@@ -19,6 +19,7 @@
 #ifndef ADDRESS_UTILS_H
 #define ADDRESS_UTILS_H
 
+#include "ble-access-address.h"
 #include "ipv4-address.h"
 #include "ipv6-address.h"
 #include "mac16-address.h"
@@ -74,6 +75,13 @@ void WriteTo(Buffer::Iterator& i, Mac48Address ad);
 void WriteTo(Buffer::Iterator& i, Mac16Address ad);
 
 /**
+ * \brief Write an BleAccessAddress to a Buffer
+ * \param i a reference to the buffer to write to
+ * \param ad the BleAccessAddress
+ */
+void WriteTo(Buffer::Iterator& i, BleAccessAddress ad);
+
+/**
  * \brief Read an Ipv4Address from a Buffer
  * \param i a reference to the buffer to read from
  * \param ad a reference to the Ipv4Address to be read
@@ -115,6 +123,13 @@ void ReadFrom(Buffer::Iterator& i, Mac48Address& ad);
  * \param ad a reference to the Mac16Address to be read
  */
 void ReadFrom(Buffer::Iterator& i, Mac16Address& ad);
+
+/**
+ * \brief Read a BleAccessAddress from a Buffer
+ * \param i a reference to the buffer to read from
+ * \param ad a reference to the BleAccessAddress to be read
+ */
+void ReadFrom(Buffer::Iterator& i, BleAccessAddress& ad);
 
 namespace addressUtils
 {

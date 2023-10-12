@@ -424,7 +424,7 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
     NS_LOG_FUNCTION(packet << src << dest << protocolNumber);
 
     // Headers will be handled now
-    BleMacHeader header = BleMacHeader();
+    BleLinkLayerHeader header = BleLinkLayerHeader();
     if (src != this->GetAddress())
     {
         NS_LOG_WARN("Warning!!! You are trying to send a message from this"
@@ -548,7 +548,7 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
     NS_LOG_FUNCTION(this << packet);
 
     NS_ASSERT(packet != 0);
-    BleMacHeader header;
+    BleLinkLayerHeader header;
     packet->PeekHeader(header);
     NS_LOG_LOGIC("packet : Source --> " << header.GetSrcAddr() << " Dest --> "
                                         << header.GetDestAddr() << "(here: " << m_address
@@ -576,7 +576,7 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
     const Address src_addr = Address(header.GetSrcAddr());
     const Address dest_addr = Address(header.GetDestAddr());
     NS_LOG_LOGIC("packet size = " << packet_copy1->GetSize());
-    BleMacHeader rmheader;
+    BleLinkLayerHeader rmheader;
     packet_copy1->RemoveHeader(rmheader);
     Ptr<const Packet> packet_copy = packet_copy1->Copy();
 

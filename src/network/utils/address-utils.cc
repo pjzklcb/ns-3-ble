@@ -81,6 +81,15 @@ WriteTo(Buffer::Iterator& i, Mac16Address ad)
 }
 
 void
+WriteTo(Buffer::Iterator& i, BleAccessAddress ad)
+{
+    NS_LOG_FUNCTION(&i << &ad);
+    uint8_t mac[4];
+    ad.CopyTo(mac);
+    i.Write(mac, 4);
+}
+
+void
 ReadFrom(Buffer::Iterator& i, Ipv4Address& ad)
 {
     NS_LOG_FUNCTION(&i << &ad);
@@ -130,6 +139,15 @@ ReadFrom(Buffer::Iterator& i, Mac16Address& ad)
     uint8_t mac[2];
     i.Read(mac + 1, 1);
     i.Read(mac, 1);
+    ad.CopyFrom(mac);
+}
+
+void
+ReadFrom(Buffer::Iterator& i, BleAccessAddress& ad)
+{
+    NS_LOG_FUNCTION(&i << &ad);
+    uint8_t mac[4];
+    i.Read(mac, 4);
     ad.CopyFrom(mac);
 }
 

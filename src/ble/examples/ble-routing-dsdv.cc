@@ -104,7 +104,7 @@ void
 Transmitted(const Ptr<const Packet> packet)
 {
     Ptr<Packet> copy = packet->Copy();
-    BleMacHeader header;
+    BleLinkLayerHeader header;
     copy->RemoveHeader(header);
     uint8_t buffer[2];
     header.GetSrcAddr().CopyTo(buffer);
@@ -119,7 +119,7 @@ Received(const Ptr<const Packet> packet)
 {
     // NS_LOG (LOG_DEBUG, "Packet received  " << packet);
     Ptr<Packet> copy = packet->Copy();
-    BleMacHeader header;
+    BleLinkLayerHeader header;
     copy->RemoveHeader(header);
     uint8_t buffer[2];
     header.GetDestAddr().CopyTo(buffer);
@@ -132,7 +132,7 @@ ReceivedError(const Ptr<const Packet> packet)
 {
     // NS_LOG (LOG_DEBUG, "Packet received  " << packet);
     Ptr<Packet> copy = packet->Copy();
-    BleMacHeader header;
+    BleLinkLayerHeader header;
     copy->RemoveHeader(header);
     uint8_t buffer[2];
     header.GetDestAddr().CopyTo(buffer);
@@ -145,7 +145,7 @@ void
 ReceivedUnique(const Ptr<const Packet> packet)
 {
     Ptr<Packet> copy = packet->Copy();
-    BleMacHeader header;
+    BleLinkLayerHeader header;
     copy->RemoveHeader(header);
     uint8_t buffer[2];
     header.GetDestAddr().CopyTo(buffer);
@@ -157,7 +157,7 @@ void
 ReceivedBroadcast(const Ptr<const Packet> packet, const Ptr<const BleNetDevice> netdevice)
 {
     Ptr<Packet> copy = packet->Copy();
-    BleMacHeader header;
+    BleLinkLayerHeader header;
     copy->RemoveHeader(header);
     uint8_t buffer[2];
     netdevice->GetAddress16().CopyTo(buffer);
