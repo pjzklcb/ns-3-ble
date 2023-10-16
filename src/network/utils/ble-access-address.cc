@@ -65,10 +65,11 @@ AsciiToLowCase(char c)
     }
 }
 
+Ptr<UniformRandomVariable> BleAccessAddress::m_random = CreateObject<UniformRandomVariable>();
+
 BleAccessAddress::BleAccessAddress()
 {
     NS_LOG_FUNCTION(this);
-    m_random = CreateObject<UniformRandomVariable>();
     m_random->SetAttribute("Min", UintegerValue(0));
     m_random->SetAttribute("Max", UintegerValue(4294967295)); // 2^32-1
     std::memset(m_address, m_random->GetInteger(), 4);
@@ -153,8 +154,8 @@ BleAccessAddress
 BleAccessAddress::Allocate()
 {
     NS_LOG_FUNCTION_NOARGS();
-    
-    uint32_t tmp =  m_random->GetInteger();
+
+    uint32_t tmp = m_random->GetInteger();
 
     BleAccessAddress address;
     address.m_address[0] = (tmp >> 24) & 0xff;

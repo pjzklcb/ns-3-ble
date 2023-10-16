@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019 Orange Labs
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -30,12 +30,15 @@ NS_LOG_COMPONENT_DEFINE("BleAirInterfacePacket");
 
 BleAirInterfacePacket::BleAirInterfacePacket(Ptr<const BlePhyChannelPdu> pdu,
                                              const BleAccessAddress& accessAddress,
-                                             const BlePhy& phy)
-    : m_pdu(pdu),
-      m_accessAddress(accessAddress),
+                                             const BlePhyType& phy)
+    : m_accessAddress(accessAddress),
       m_phy(phy)
 {
     NS_LOG_FUNCTION(this << *pdu << accessAddress << phy);
+
+    m_preamble = m_accessAddress.GetLsb() ? PREAMBLE_LE_1M_1 : PREAMBLE_LE_1M_0;
+    m_pdu = pdu;
+    m_crc.SetCrc24(m_pdu->GetProtocolDataUnit());
 }
 
 BleAirInterfacePacket::~BleAirInterfacePacket()
@@ -47,7 +50,7 @@ BleAirInterfacePacket::~BleAirInterfacePacket()
 }
 
 BleAccessAddress
-BleAirInterfacePacket::GetAccessAddress() const
+BleAirInterfacePacket::GetBleAccessAddress() const
 {
     return m_accessAddress;
 }
@@ -64,10 +67,34 @@ BleAirInterfacePacket::GetPreamble() const
     return m_preamble;
 }
 
-BlePhy
-BleAirInterfacePacket::GetBlePhy() const
+BlePhyType
+BleAirInterfacePacket::GetBlePhyType() const
 {
     return m_phy;
+}
+
+const BleLinkLayerTrailer&
+BleAirInterfacePacket::GetTrailer() const
+{
+    return m_crc;
+}
+
+BleLinkLayerTrailer&
+BleAirInterfacePacket::GetTrailer()
+{
+    return m_crc;
+}
+
+uint32_t
+BleAirInterfacePacket::GetPacketSize() const
+{
+    return GetBlePhyChannelPdu()->GetSize();
+}
+
+uint32_t
+BleAirInterfacePacket::GetSize() const
+{
+    return 1 + 4 + GetPacketSize() + m_crc.GetSerializedSize();
 }
 
 void

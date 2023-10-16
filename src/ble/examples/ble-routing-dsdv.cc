@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KU Leuven
  *
@@ -284,7 +283,7 @@ main(int argc, char** argv)
 
         NS_LOG(LOG_INFO, " Generate data ");
 
-        PingHelper ping(interfaces.GetAddress(nNodes - 1));
+        V4PingHelper ping(interfaces.GetAddress(nNodes - 1));
 
         ping.SetAttribute("Verbose", BooleanValue(true));
         ping.SetAttribute("Interval", TimeValue(Seconds(pingInterval)));

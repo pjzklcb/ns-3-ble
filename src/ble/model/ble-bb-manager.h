@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KULeuven
  *
@@ -16,41 +15,36 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_BB_MANAGER_H
 #define BLE_BB_MANAGER_H
 
-// Includes
-#include <ns3/ble-link-manager.h>
-#include <ns3/ble-phy.h>
-#include <ns3/callback.h>
-#include <ns3/constants.h>
-#include <ns3/generic-phy.h>
-#include <ns3/object.h>
-#include <ns3/packet.h>
-#include <ns3/pointer.h>
-#include <ns3/ptr.h>
-#include <ns3/simulator.h>
-#include <ns3/traced-callback.h>
+#include "ble-link-controller.h"
+#include "ble-link-layer-header.h"
+#include "ble-link-manager.h"
+#include "ble-net-device.h"
+#include "ble-phy.h"
+#include "ble-queue-disc-item.h"
+#include "constants.h"
+
+#include "ns3/ble-access-address.h"
+#include "ns3/callback.h"
+#include "ns3/drop-tail-queue.h"
+#include "ns3/generic-phy.h"
+#include "ns3/packet.h"
+#include "ns3/ptr.h"
+#include "ns3/simulator.h"
+#include "ns3/traced-callback.h"
 
 namespace ns3
 {
 
-// Classes
-
-template <typename Item>
-class DropTailQueue;
-class QueueItem;
-class BleLinkController;
-class BleLink;
-class BleNetDevice;
-
 /**
  * \ingroup ble
- * \brief Implementation for the broadbandmanager of the BLE protocol
- * This implements the following features:
  *
+ * Implements the broadbandmanager of the BLE protocol
  */
 class BleBBManager : public Object
 {
@@ -58,9 +52,9 @@ class BleBBManager : public Object
     BleBBManager();
     BleBBManager(Ptr<BleNetDevice> bleNetDevice);
     ~BleBBManager();
-    void DoDispose(void);
+    void DoDispose();
 
-    static TypeId GetTypeId(void);
+    static TypeId GetTypeId();
 
     BlePhy::State GetPhyState();
 
@@ -69,7 +63,7 @@ class BleBBManager : public Object
     Ptr<BleNetDevice> GetNetDevice();
     void SetNetDevice(Ptr<BleNetDevice> netDevice);
     void SetPhy(Ptr<BlePhy> phy);
-    Ptr<DropTailQueue<QueueItem>> GetQueue(void);
+    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
 
     Ptr<Packet> GetCurrentPacket();
     void SetCurrentPacket(Ptr<Packet> packet);
@@ -96,10 +90,10 @@ class BleBBManager : public Object
     bool LinkManagerExists(Ptr<BleLinkManager> linkManager);
 
     // Check if a link to a device with a specific address exists
-    bool LinkExists(Mac16Address address);
+    bool LinkExists(BleAccessAddress address);
     // Get link to a specific address.
-    Ptr<BleLink> GetLink(Mac16Address address);
-    Ptr<BleLinkManager> GetLinkManager(Mac16Address address);
+    Ptr<BleLink> GetLink(BleAccessAddress address);
+    Ptr<BleLinkManager> GetLinkManager(BleAccessAddress address);
 
     uint32_t CountLinks();
 
@@ -120,12 +114,10 @@ class BleBBManager : public Object
     Ptr<BleLinkManager> GetActiveLinkManager();
 
   private:
-    Ptr<BleNetDevice> m_netDevice;
-    std::list<Ptr<BleLinkManager>> m_linkManagers;
-
-    // The LinkManager that has control over the device
-    // at this moment
-    Ptr<BleLinkManager> m_activeLinkManager;
+    Ptr<BleNetDevice> m_netDevice;                 //!< net device of the BroadBand manager
+    std::list<Ptr<BleLinkManager>> m_linkManagers; //!< The LinkManagers list of the device
+    Ptr<BleLinkManager>
+        m_activeLinkManager; //!< The LinkManager that has control over the device at this moment
 };
 
 } // namespace ns3

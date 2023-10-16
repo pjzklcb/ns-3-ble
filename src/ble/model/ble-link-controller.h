@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KULeuven
  *
@@ -16,6 +15,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_LINK_CONTROLLER_H
@@ -100,7 +100,7 @@ class BleLinkController : public Object
     Callback<void, Ptr<Packet>> m_ackChecked;
     Callback<void, Ptr<Packet>> m_ackCheckedError;
     // Traceback functions:
-    TracedCallback<Ptr<const Packet>> m_macTxTrace;
+    TracedCallback<Ptr<const Packet>> m_llTxTrace;
 
     // List of callbacks to fire if the link changes state (up or down).
     GenericPhyTxStartCallback m_phyMacTxStartCallback;

@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KU Leuven
  *
@@ -16,30 +15,20 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *   Adaptation
- *   from the LoRa ns-3 module lora-net-device,
- *   written by Brecht Reynders.
- *   This module can be found here:
- *   github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_NET_DEVICE_H
 #define BLE_NET_DEVICE_H
 
-#include <ns3/address.h>
-#include <ns3/backoff.h>
-#include <ns3/callback.h>
-#include <ns3/constants.h>
-#include <ns3/event-id.h>
-#include <ns3/generic-phy.h>
-#include <ns3/mac16-address.h>
-#include <ns3/net-device.h>
-#include <ns3/node.h>
-#include <ns3/nstime.h>
-#include <ns3/packet.h>
-#include <ns3/ptr.h>
-#include <ns3/random-variable-stream.h>
-#include <ns3/traced-callback.h>
+#include "ns3/event-id.h"
+#include "ns3/generic-phy.h"
+#include "ns3/mac48-address.h"
+#include "ns3/net-device.h"
+#include "ns3/nstime.h"
+#include "ns3/packet.h"
+#include "ns3/random-variable-stream.h"
+#include "ns3/traced-callback.h"
 
 #include <cstring>
 
@@ -51,18 +40,23 @@ class DropTailQueue;
 class BlePhy;
 class SpectrumChannel;
 class Channel;
-class QueueItem;
+class BleQueueDiscItem;
 class BleChannel;
 class SpectrumErrorModel;
 class BleBBManager;
 class BleLinkManager;
 class BleLinkController;
+class BleAirInterfacePacket;
+class BlePhyChannelPdu;
 class BleLinkLayerHeader;
+class BleLinkLayerTrailer;
 
 /**
+ * \brief Hold together all BLE-related objects.
  * \ingroup ble
- * \brief The MAC implementation of the BLE protocol
  *
+ * This class holds together ns3::SpectrumChannel, ns3::BlePhy,
+ * ns3::BleBBManager, and BleLinkManager, ns3::BleLinkController.
  */
 class BleNetDevice : public NetDevice
 {
@@ -70,55 +64,85 @@ class BleNetDevice : public NetDevice
     /**
      * See also in higher classes
      */
-    static TypeId GetTypeId(void);
+    static TypeId GetTypeId();
 
     BleNetDevice();
-    virtual ~BleNetDevice();
+    ~BleNetDevice() override;
+
+    // Delete copy constructor and assignment operator to avoid misuse
+    BleNetDevice(const BleNetDevice& o) = delete;
+    BleNetDevice& operator=(const BleNetDevice&) = delete;
 
     /**
-     * set the queue which is going to be used by this device
+     * Set the queue which is going to be used by this device
      *
      * \param queue the wanted queue structure
      */
-    virtual void SetQueue(Ptr<DropTailQueue<QueueItem>> queue);
-
+    virtual void SetQueue(Ptr<DropTailQueue<BleQueueDiscItem>> queue);
     /**
-     * Notify the MAC that the PHY has finished a previously started transmission
-     *
-     * \param the transmitted packet
+     * \param phy the PHY layer to use.
      */
-    void NotifyTransmissionEnd(Ptr<const Packet>);
+    void SetPhy(Ptr<BlePhy> phy);
+    /**
+     * \param bbManager the BroadBand manager to use.
+     */
+    void SetBBManager(Ptr<BleBBManager> bbManager);
+    /**
+     * \param linkManager the link manager to use.
+     */
+    void SetLinkManager(Ptr<BleLinkManager> linkManager);
+    /**
+     * \param linkController the link controller to use.
+     */
+    void SetLinkController(Ptr<BleLinkController> linkController);
 
     /**
-     * Notify the MAC that the PHY has started a reception
+     * \returns the queue we are currently using.
+     */
+    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue() const;
+    /**
+     * \return the phy we are currently using.
+     */
+    Ptr<BlePhy> GetPhy() const;
+    /**
+     * \return the BroadBand manager we are currently using.
+     */
+    Ptr<BleBBManager> GetBBManager() const;
+    /**
+     * \return the link manager we are currently using.
+     */
+    Ptr<BleLinkManager> GetLinkManager() const;
+    /**
+     * \return the link controller we are currently using.
+     */
+    Ptr<BleLinkController> GetLinkController() const;
+
+    /**
+     * Notify the LL that the PHY has finished a previously started transmission
+     *
+     * \param p the transmitted packet
+     */
+    void NotifyTransmissionEnd(Ptr<const Packet> p);
+    /**
+     * Notify the LL that the PHY has started a reception
      */
     void NotifyReceptionStart();
-
     /**
-     * Notify the MAC that the PHY finished a reception with an error
-     */
-    void NotifyReceptionEndError(Ptr<Packet> packet);
-
-    /**
-     * Notify the MAC that the PHY finished a reception successfully
+     * Notify the LL that the PHY finished a reception with an error
      *
      * \param p the received packet
-     * \param rssi the received signal strength of the received packet
+     */
+    void NotifyReceptionEndError(Ptr<Packet> p);
+    /**
+     * Notify the LL that the PHY finished a reception successfully
+     *
+     * \param p the received packet
      */
     void NotifyReceptionEndOk(Ptr<Packet> p);
-
-    void NotifyTXWindowSkipped();
-
     /**
-     * This class doesn't talk directly with the underlying channel (a
-     * dedicated PHY class is expected to do it), however the NetDevice
-     * specification features a GetChannel() method. This method here
-     * is therefore provide to allow BleNetDevice::GetChannel() to have
-     * something meaningful to return.
-     *
-     * \param c the underlying channel
+     * Notify the LL that the TxWindow is skipped
      */
-    void SetChannel(Ptr<Channel> c);
+    void NotifyTxWindowSkipped();
 
     /**
      * set the callback used to instruct the lower layer to start a TX
@@ -127,95 +151,60 @@ class BleNetDevice : public NetDevice
      */
     void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback c);
 
-    /**
-     * Set the Phy object which is attached to this device.
-     * This object is needed so that we can set/get attributes and
-     * connect to trace sources of the PHY from the net device.
-     *
-     * \param phy the Phy object attached to the device.  Note that the
-     * API between the PHY and the above (this NetDevice which also
-     * implements the MAC) is implemented entirely by
-     * callbacks, so we do not require that the PHY inherits by any
-     * specific class.
-     */
-    void SetPhy(Ptr<BlePhy> phy);
-
-    /**
-     * Get the physical layer corresponding to this MAC layer
-     *
-     * \return a reference to the PHY object embedded in this NetDevice.
-     */
-    Ptr<BlePhy> GetPhy() const;
-
-    // inherited from NetDevice
-    virtual void DoDispose(void);
-    virtual void SetIfIndex(const uint32_t index);
-    virtual uint32_t GetIfIndex(void) const;
-    virtual Ptr<Channel> GetChannel(void) const;
-    virtual bool SetMtu(const uint16_t mtu);
-    virtual uint16_t GetMtu(void) const;
-    virtual void SetAddress(Address address);
-    virtual Address GetAddress(void) const;
-    virtual bool IsLinkUp(void) const;
-    virtual void AddLinkChangeCallback(Callback<void> callback);
-    /**
-     * Returns true if this interface supports a broadcast address,
-     * false otherwise: true in case of BLE
-     */
-    virtual bool IsBroadcast(void) const;
-
-    virtual Address GetBroadcast(void) const;
-    virtual bool IsMulticast(void) const;
-    virtual bool IsPointToPoint(void) const;
-    virtual bool IsBridge(void) const;
-    virtual bool Send(Ptr<Packet> packet, uint16_t protocolNumber);
-    virtual bool Send(Ptr<Packet> packet, const Address& dest);
-    virtual bool Send(Ptr<Packet> packet, const Address& dest, uint16_t protocolNumber);
-    virtual bool SendFrom(Ptr<Packet> packet,
-                          const Address& source,
-                          const Address& dest,
-                          uint16_t protocolNumber);
-    virtual Ptr<Node> GetNode(void) const;
-    virtual void SetNode(Ptr<Node> node);
-    virtual bool NeedsArp(void) const;
-    virtual void SetReceiveCallback(NetDevice::ReceiveCallback cb);
-    virtual Address GetMulticast(Ipv4Address addr) const;
-    virtual Address GetMulticast(Ipv6Address addr) const;
-    virtual void SetPromiscReceiveCallback(PromiscReceiveCallback cb);
-    virtual bool SupportsSendFrom(void) const;
-
-    Mac16Address GetAddress16(void) const;
-
-    Ptr<DropTailQueue<QueueItem>> GetQueue(void);
-    Ptr<BleBBManager> GetBBManager();
-    void SetBBManager(Ptr<BleBBManager> bbManager);
-
-    Ptr<BleLinkManager> GetLinkManager();
-    void SetLinkManager(Ptr<BleLinkManager> linkManager);
-
-    Ptr<BleLinkController> GetLinkController();
-    void SetLinkController(Ptr<BleLinkController> linkController);
+    void SetIfIndex(const uint32_t index) override;
+    uint32_t GetIfIndex() const override;
+    Ptr<Channel> GetChannel() const override;
+    void SetAddress(Address address) override;
+    Address GetAddress() const override;
+    bool SetMtu(uint16_t mtu) override;
+    uint16_t GetMtu() const override;
+    bool IsLinkUp() const override;
+    void AddLinkChangeCallback(Callback<void> callback) override;
+    bool IsBroadcast() const override;
+    Address GetBroadcast() const override;
+    bool IsMulticast() const override;
+    Address GetMulticast(Ipv4Address addr) const override;
+    Address GetMulticast(Ipv6Address addr) const override;
+    bool IsPointToPoint() const override;
+    bool IsBridge() const override;
+    bool Send(Ptr<Packet> packet, const Address& dest, uint16_t protocolNumber) override;
+    bool SendFrom(Ptr<Packet> packet,
+                  const Address& source,
+                  const Address& dest,
+                  uint16_t protocolNumber) override;
+    Ptr<Node> GetNode() const override;
+    void SetNode(Ptr<Node> node) override;
+    bool NeedsArp() const override;
+    void SetReceiveCallback(NetDevice::ReceiveCallback cb) override;
+    void SetPromiscReceiveCallback(PromiscReceiveCallback cb) override;
+    bool SupportsSendFrom() const override;
 
   protected:
-    Ptr<DropTailQueue<QueueItem>> m_queue; //!< queue for packets to send
-    Ptr<Node> m_node;                      //!< node of this netdevice
-    Mac16Address m_address;                //!< address of this device
-    Ipv4Address m_ip_address;              //!< address of this device
+    void DoDispose() override;
+    void DoInitialize() override;
+
+    Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for packets to send
+    Ptr<Node> m_node;                             //!< node of this netdevice
+    Mac48Address m_address;                       //!< address of this device
+    Ipv4Address m_ip_address;                     //!< address of this device
 
     uint32_t m_ifIndex; //!< indexnumber of the interface
     uint32_t m_mtu;     //!< maximal amount of bytes to transmit
     bool m_linkUp;      //!< tells if the link is up
 
-    Ptr<BlePhy> m_phy; //!< physical layer of this device
+    Ptr<BlePhy> m_phy;                       //!< physical layer of this device associated objects
+    Ptr<BleBBManager> m_bbManager;           //<! the BroadBand manager associated to this device.
+    Ptr<BleLinkManager> m_linkManager;       //<! the link manager associated to this device.
+    Ptr<BleLinkController> m_linkController; //<! the link controller associated to this device.
 
     // traceback functions
-    TracedCallback<Ptr<const Packet>> m_macTxTrace;
-    TracedCallback<Ptr<const Packet>> m_macTxDropTrace;
-    TracedCallback<Ptr<const Packet>> m_macPromiscRxTrace;
-    TracedCallback<Ptr<const Packet>> m_macRxTrace;
-    TracedCallback<Ptr<const Packet>, Ptr<const BleNetDevice>> m_macRxBroadcastTrace;
-    TracedCallback<Ptr<const Packet>> m_macRxErrorTrace;
-    TracedCallback<Ptr<const BleNetDevice>> m_macTXWindowSkipped;
+    TracedCallback<Ptr<const Packet>> m_llTxTrace;
+    TracedCallback<Ptr<const Packet>> m_llTxDropTrace;
+    TracedCallback<Ptr<const Packet>> m_llPromiscRxTrace;
+    TracedCallback<Ptr<const Packet>> m_llRxTrace;
+    TracedCallback<Ptr<const Packet>, Ptr<const BleNetDevice>> m_llRxBroadcastTrace;
+    TracedCallback<Ptr<const Packet>> m_llRxErrorTrace;
+    TracedCallback<Ptr<const BleNetDevice>> m_llTxWindowSkipped;
 
     /**
      * List of callbacks to fire if the link changes state (up or down).
@@ -223,14 +212,6 @@ class BleNetDevice : public NetDevice
     TracedCallback<> m_linkChangeCallbacks;
     NetDevice::ReceiveCallback m_rxCallback;
     NetDevice::PromiscReceiveCallback m_promiscRxCallback;
-
-    // Associated objects
-    Ptr<BleBBManager> m_bbManager;
-    //<! the BroadBand manager associated to this device.
-    Ptr<BleLinkController> m_linkController;
-    //<! the link controller associated to this device.
-    Ptr<BleLinkManager> m_linkManager;
-    //<! the link manager associated to this device.
 };
 
 } // namespace ns3

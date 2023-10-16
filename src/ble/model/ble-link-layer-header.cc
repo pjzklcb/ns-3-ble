@@ -1,6 +1,5 @@
-/* -*-  Mode: C++; c-file-style: "gnu"; indent-tabs-mode:nil; -*- */
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -15,18 +14,11 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: kwong yin <kwong-sang.yin@boeing.com>
- *				Brecht Reynders
- *				Stijn Geysen
- *   Simplification from the LoRa ns-3 module lora-mac-header,
- *   written by Brecht Reynders.
- *   This module can be found here:
- *   github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-link-layer-header.h"
 
-#include <ns3/address-utils.h>
 #include <ns3/log.h>
 
 #include <list>
@@ -36,207 +28,234 @@ namespace ns3
 {
 
 NS_OBJECT_ENSURE_REGISTERED(BleLinkLayerHeader);
-NS_LOG_COMPONENT_DEFINE("BleLinkLayerHeader");
 
 TypeId
-BleLinkLayerHeader::GetTypeId(void)
+BleLinkLayerHeader::GetTypeId()
 {
-    static TypeId tid =
-        TypeId("ns3::BleLinkLayerHeader")
-            .SetParent<Header>()
-            .SetGroupName("BLE")
-            .AddConstructor<BleLinkLayerHeader>();
+    static TypeId tid = TypeId("ns3::BleLinkLayerHeader")
+                            .SetParent<Header>()
+                            .SetGroupName("BLE")
+                            .AddConstructor<BleLinkLayerHeader>();
     return tid;
 }
 
-BleLinkLayerHeader::BleLinkLayerHeader()
+TypeId
+BleLinkLayerHeader::GetInstanceTypeId() const
 {
-    NS_LOG_FUNCTION(this);
-    SetNESN(0);
-    SetSN(0);
-    SetMD(0);
-    SetLength(0);
-    SetLLID(0);
-    SetSrcAddr("00:00");
-    SetDestAddr("00:00");
+    return GetTypeId();
+}
+
+BleLinkLayerHeader::BleLinkLayerHeader()
+    : m_advRfu(0),
+      m_chSel(0),
+      m_txAdd(0),
+      m_rxAdd(0),
+      m_nesn(0),
+      m_sn(0),
+      m_md(0),
+      m_cp(0),
+      m_dataRfu(0)
+{
+}
+
+BleLinkLayerHeader::BleLinkLayerHeader(BlePhyChannelPduType type)
+    : BleLinkLayerHeader()
+{
+    m_type = type;
 }
 
 BleLinkLayerHeader::~BleLinkLayerHeader()
 {
-    NS_LOG_FUNCTION(this);
 }
 
-/*
- * Getters And Setters
- */
-Mac16Address
-BleLinkLayerHeader::GetSrcAddr(void) const
+/// Advertising Physical Channel PDU
+void
+BleLinkLayerHeader::SetPduType(BleAdvPduType type)
 {
-    NS_LOG_FUNCTION(this << m_src_addr);
-    return (m_src_addr);
-}
-
-Mac16Address
-BleLinkLayerHeader::GetDestAddr(void) const
-{
-    NS_LOG_FUNCTION(this << m_dest_addr);
-    return (m_dest_addr);
-}
-
-uint16_t
-BleLinkLayerHeader::GetProtocol(void) const
-{
-    NS_LOG_FUNCTION(this << m_protocol);
-    return (m_protocol);
+    m_pduType = type;
 }
 
 void
-BleLinkLayerHeader::SetLLID(uint8_t llid)
+BleLinkLayerHeader::SetChSel(bool chSel)
+{
+    m_chSel = chSel;
+}
+
+void
+BleLinkLayerHeader::SetTxAdd(bool txAdd)
+{
+    m_txAdd = txAdd;
+}
+
+void
+BleLinkLayerHeader::SetRxAdd(bool rxAdd)
+{
+    m_rxAdd = rxAdd;
+}
+
+BleAdvPduType
+BleLinkLayerHeader::GetPduType() const
+{
+    return m_pduType;
+}
+
+bool
+BleLinkLayerHeader::GetChSel() const
+{
+    return m_chSel;
+}
+
+bool
+BleLinkLayerHeader::GetTxAdd() const
+{
+    return m_txAdd;
+}
+
+bool
+BleLinkLayerHeader::GetRxAdd() const
+{
+    return m_rxAdd;
+}
+
+/// Data Physical Channel PDU
+void
+BleLinkLayerHeader::SetLLID(BleDataPduLlid llid)
 {
     m_llid = llid;
 }
 
 void
-BleLinkLayerHeader::SetLength(uint8_t length)
-{
-    NS_LOG_FUNCTION(this);
-    m_length = length;
-}
-
-uint8_t
-BleLinkLayerHeader::GetLLID(void) const
-{
-    NS_LOG_FUNCTION(this);
-    return m_llid;
-}
-
-uint8_t
-BleLinkLayerHeader::GetLength(void) const
-{
-    NS_LOG_FUNCTION(this);
-    return m_length;
-}
-
-void
 BleLinkLayerHeader::SetNESN(bool nesn)
 {
-    NS_LOG_FUNCTION(this);
     m_nesn = nesn;
-}
-
-bool
-BleLinkLayerHeader::GetNESN(void) const
-{
-    return m_nesn;
 }
 
 void
 BleLinkLayerHeader::SetSN(bool sn)
 {
-    NS_LOG_FUNCTION(this);
     m_sn = sn;
-}
-
-bool
-BleLinkLayerHeader::GetSN(void) const
-{
-    return m_sn;
 }
 
 void
 BleLinkLayerHeader::SetMD(bool md)
 {
-    NS_LOG_FUNCTION(this);
     m_md = md;
 }
 
 bool
-BleLinkLayerHeader::GetMD(void) const
+BleLinkLayerHeader::GetMD() const
+{
+    return m_md;
+}
+
+BleDataPduLlid
+BleLinkLayerHeader::GetLLID() const
+{
+    return m_llid;
+}
+
+bool
+BleLinkLayerHeader::GetNESN() const
+{
+    return m_nesn;
+}
+
+bool
+BleLinkLayerHeader::GetSN() const
+{
+    return m_sn;
+}
+
+bool
+BleLinkLayerHeader::GetMD() const
 {
     return m_md;
 }
 
 void
-BleLinkLayerHeader::SetSrcAddr(Mac16Address addr)
+BleLinkLayerHeader::SetLength(uint8_t length)
 {
-    NS_LOG_FUNCTION(this << addr);
-    m_src_addr = addr;
+    m_length = length;
 }
 
-void
-BleLinkLayerHeader::SetDestAddr(Mac16Address addr)
+uint8_t
+BleLinkLayerHeader::GetLength() const
 {
-    NS_LOG_FUNCTION(this << addr);
-    m_dest_addr = addr;
-}
-
-void
-BleLinkLayerHeader::SetProtocol(uint16_t protocol)
-{
-    NS_LOG_FUNCTION(this << protocol);
-    m_protocol = protocol;
-}
-
-std::string
-BleLinkLayerHeader::GetName(void) const
-{
-    NS_LOG_FUNCTION(this);
-    return "Ble MAC Header";
-}
-
-TypeId
-BleLinkLayerHeader::GetInstanceTypeId(void) const
-{
-    NS_LOG_FUNCTION(this);
-    return GetTypeId();
+    return m_length;
 }
 
 void
 BleLinkLayerHeader::Print(std::ostream& os) const
 {
-    NS_LOG_FUNCTION(this);
-
-    os << "Protocol = " << m_protocol << ", Source Addr = " << m_src_addr
-       << ", Dest Addr = " << m_dest_addr;
+    os << "PhyCh PDU Type = " << m_type << ", Length = " << m_length;
 }
 
 uint32_t
 BleLinkLayerHeader::GetSerializedSize(void) const
 {
-    NS_LOG_FUNCTION(this);
-
-    return 6 + 2;
+    return 2;
 }
 
 void
 BleLinkLayerHeader::Serialize(Buffer::Iterator start) const
 {
-    NS_LOG_FUNCTION(this);
-    Buffer::Iterator i = start;
-    WriteTo(i, m_src_addr);
-    WriteTo(i, m_dest_addr);
-    i.WriteU16(GetProtocol());
-    i.WriteU8(GetLLID());
-    i.WriteU8((this->GetLength() & 0x5 << 3) | (this->GetNESN() & 0x1 << 2) |
-              (this->GetSN() & 0x1 << 1) | (this->GetMD() & 0x1));
+    uint8_t val = 0;
+    if (m_type == ADVERTISING)
+    {
+        val |= m_pduType & 0x0f;
+        val |= (m_advRfu & 0x01) << 4;
+        val |= (m_chSel & 0x01) << 5;
+        val |= (m_txAdd & 0x01) << 6;
+        val |= (m_rxAdd & 0x01) << 7;
+    }
+    else if (m_type == DATA)
+    {
+        val |= m_llid & 0x03;
+        val |= (m_nesn & 0x01) << 2;
+        val |= (m_sn & 0x01) << 3;
+        val |= (m_md & 0x01) << 4;
+        val |= (m_cp & 0x01) << 5;
+        val |= (m_dataRfu & 0x03) << 6;
+    }
+    else
+    {
+        NS_ABORT_MSG("Unsupported physical channel PDU type!");
+    }
+
+    start.WriteU8(val);
+    start.WriteU8(m_length);
 }
 
 uint32_t
 BleLinkLayerHeader::Deserialize(Buffer::Iterator start)
 {
-    NS_LOG_FUNCTION(this);
-
     Buffer::Iterator i = start;
 
-    ReadFrom(i, m_src_addr);
-    ReadFrom(i, m_dest_addr);
-    SetProtocol(i.ReadU16());
-    SetLLID(i.ReadU8());
-    uint8_t temp = i.ReadU8();
-    SetLength(bool((temp >> 3) & 0x5));
-    SetNESN(bool((temp >> 2) & 0x1));
-    SetSN(bool((temp >> 1) & 0x1));
-    SetMD(bool((temp) & 0x1));
+    uint8_t ctrl = i.ReadU8();
+    if (m_type == ADVERTISING)
+    {
+        m_pduType = BleAdvPduType(ctrl & 0x0f);
+        m_advRfu = (ctrl >> 4) & 0x01;
+        m_chSel = (ctrl >> 5) & 0x01;
+        m_txAdd = (ctrl >> 6) & 0x01;
+        m_rxAdd = (ctrl >> 7) & 0x01;
+    }
+    else if (m_type == DATA)
+    {
+        m_llid = BleDataPduLlid(ctrl & 0x03);
+        m_nesn = (ctrl >> 2) & 0x01;
+        m_sn = (ctrl >> 3) & 0x01;
+        m_md = (ctrl >> 4) & 0x01;
+        m_cp = (ctrl >> 5) & 0x01;
+        m_dataRfu = (ctrl >> 6) & 0x03;
+    }
+    else
+    {
+        NS_ABORT_MSG("Unsupported Physical Channel PDU type!");
+    }
+
+    m_length = i.ReadU8();
+
     return i.GetDistanceFrom(start);
 }
 

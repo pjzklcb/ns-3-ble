@@ -12,6 +12,7 @@
 *.log
 *.mob
 *.pcap
+*.csv
 *.plt
 *.routes
 *.tr
@@ -54,3 +55,6 @@ vcpkg/
 
 # Ignore local cache used by e.g. clangd
 .cache/
+
+*.json
+*.vscode

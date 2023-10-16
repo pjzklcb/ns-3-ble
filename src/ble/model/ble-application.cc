@@ -1,6 +1,5 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -15,19 +14,12 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *  Based on lora-application from the lora ns-3 module,
- *      designed by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
-
-// Implementation for ns3 Application base class.
-// George F. Riley, Georgia Tech, Fall 2006
 
 #include "ble-application.h"
 
-#include "ble-mac-header.h"
+#include "ble-link-layer-header.h"
 #include "ble-net-device.h"
 
 #include "ns3/log.h"
@@ -40,7 +32,7 @@
 #include "ns3/socket-factory.h"
 #include "ns3/socket.h"
 #include "ns3/uinteger.h"
-#include <ns3/mac16-address.h>
+#include "ns3/ble-access-address.h"
 
 namespace ns3
 {
@@ -54,61 +46,62 @@ NS_OBJECT_ENSURE_REGISTERED(BleApplication);
 TypeId
 BleApplication::GetTypeId(void)
 {
-    static TypeId tid = 
-        TypeId("ns3::BleApplication")
-            .SetParent<Application>()
-            .SetGroupName("BLE")
-            .AddAttribute("InterPacketTime",
-                            "Time between each burst of data",
-                            TimeValue(Seconds(6.0)),
-                            MakeTimeAccessor(&BleApplication::m_interPacketTime),
-                            MakeTimeChecker())
-            .AddAttribute("TimeOffset",
-                            "Time before first packet is send",
-                            TimeValue(MicroSeconds(0)),
-                            MakeTimeAccessor(&BleApplication::m_timeOffset),
-                            MakeTimeChecker())
-            .AddAttribute("DataSize",
-                            "Data size of each packet",
-                            UintegerValue(50),
-                            MakeUintegerAccessor(&BleApplication::m_dataSize),
-                            MakeUintegerChecker<uint8_t>())
-            .AddAttribute("Port",
-                            "Port number to be used",
-                            UintegerValue(0),
-                            MakeUintegerAccessor(&BleApplication::m_port),
-                            MakeUintegerChecker<uint8_t>())
-            .AddAttribute("Destination",
-                            "Destination address",
-                            Mac16AddressValue(Mac16Address("00:00")),
-                            MakeMac16AddressAccessor(&BleApplication::m_destination),
-                            MakeMac16AddressChecker());
+    static TypeId tid = TypeId("ns3::BleApplication")
+                            .SetParent<Application>()
+                            .SetGroupName("Ble")
+                            .AddAttribute("InterPacketTime",
+                                          "Time between each burst of data",
+                                          TimeValue(Seconds(6.0)),
+                                          MakeTimeAccessor(&BleApplication::m_interPacketTime),
+                                          MakeTimeChecker())
+                            .AddAttribute("TimeOffset",
+                                          "Time before first packet is send",
+                                          TimeValue(MicroSeconds(0)),
+                                          MakeTimeAccessor(&BleApplication::m_timeOffset),
+                                          MakeTimeChecker())
+                            .AddAttribute("DataSize",
+                                          "Data size of each packet",
+                                          UintegerValue(50),
+                                          MakeUintegerAccessor(&BleApplication::m_dataSize),
+                                          MakeUintegerChecker<uint8_t>())
+                            .AddAttribute("Port",
+                                          "Port number to be used",
+                                          UintegerValue(0),
+                                          MakeUintegerAccessor(&BleApplication::m_port),
+                                          MakeUintegerChecker<uint8_t>())
+                            .AddAttribute("Destination",
+                                          "Destination address",
+                                          BleAccessAddressValue(BleAccessAddress::GetBroadcast()),
+                                          MakeBleAccessAddressAccessor(&BleApplication::m_destination),
+                                          MakeBleAccessAddressChecker());
     return tid;
 }
 
-// \brief Application Constructor
 BleApplication::BleApplication()
+    : m_socket(nullptr),
+      m_senseEvent(EventId())
 {
     NS_LOG_FUNCTION(this);
-    m_socket = 0;
-    m_destination = Mac16Address("00:00");
 }
 
-// \brief BleApplication Destructor
 BleApplication::~BleApplication()
 {
     NS_LOG_FUNCTION(this);
 }
 
 void
-BleApplication::DoDispose(void)
+BleApplication::DoDispose()
 {
     NS_LOG_FUNCTION(this);
-    m_socket = 0;
+    if (m_socket)
+    {
+        m_socket = nullptr;
+    }
+    Application::DoDispose();
 }
 
 void
-BleApplication::DoInitialize(void)
+BleApplication::DoInitialize()
 {
     Application::DoInitialize();
 }
@@ -118,7 +111,7 @@ BleApplication::StartApplication()
 {
     NS_LOG_FUNCTION(this);
     // if there is no socket, generate one
-    if (m_socket == 0)
+    if (!m_socket)
     {
         m_socket = CreateObject<PacketSocket>();
         StaticCast<PacketSocket>(m_socket)->SetNode(m_node);
@@ -137,7 +130,7 @@ BleApplication::StartApplication()
 
     // Start sensing as a sensor
     NS_LOG_INFO(" Time Offset for this node = " << m_timeOffset);
-    m_SenseEvent = Simulator::Schedule(m_timeOffset, &BleApplication::Sense, this);
+    m_senseEvent = Simulator::Schedule(m_timeOffset, &BleApplication::Sense, this);
 }
 
 void
@@ -155,12 +148,12 @@ BleApplication::HandleBle(Ptr<Socket> socket)
     while (pkt = socket->Recv())
     {
         Ptr<Packet> pack = pkt->Copy();
-        BleLinkLayerHeader mac;
-        pack->PeekHeader(mac);
+        BleLinkLayerHeader header;
+        pack->PeekHeader(header);
         PacketSocketAddress destination;
         destination.SetProtocol(0);
         destination.SetSingleDevice(false);
-        destination.SetPhysicalAddress(mac.GetDestAddr());
+        destination.SetPhysicalAddress(header.GetDestAddr());
     }
 }
 
@@ -169,11 +162,11 @@ BleApplication::StopApplication()
 {
     NS_LOG_FUNCTION(this);
     // Stop sensing
-    m_SenseEvent.Cancel();
+    m_senseEvent.Cancel();
 }
 
 void
-BleApplication::Sense(void)
+BleApplication::Sense()
 {
     NS_LOG_FUNCTION(this);
     // Create a sensor reading of some size ...
@@ -182,7 +175,7 @@ BleApplication::Sense(void)
     m_socket->Send(packet, 0);
 
     // Schedule a new event
-    m_SenseEvent = Simulator::Schedule(m_interPacketTime, &BleApplication::Sense, this);
+    m_senseEvent = Simulator::Schedule(m_interPacketTime, &BleApplication::Sense, this);
 }
 
 } // namespace ns3

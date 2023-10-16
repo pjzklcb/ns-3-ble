@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KULeuven
  *
@@ -16,40 +15,33 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_LINK_MANAGER_H
 #define BLE_LINK_MANAGER_H
 
-// Includes
-#include <ns3/ble-link.h>
-#include <ns3/callback.h>
-#include <ns3/constants.h>
-#include <ns3/multi-model-spectrum-channel.h>
-#include <ns3/nstime.h>
-#include <ns3/object.h>
-#include <ns3/packet.h>
-#include <ns3/pointer.h>
-#include <ns3/ptr.h>
-#include <ns3/simulator.h>
-#include <ns3/traced-callback.h>
+#include "ble-bb-manager.h"
+#include "ble-link.h"
+#include "ble-net-device.h"
+#include "ble-phy.h"
+#include "ble-queue-disc-item.h"
+#include "constants.h"
+
+#include "ns3/ble-access-address.h"
+#include "ns3/drop-tail-queue.h"
+#include "ns3/generic-phy.h"
+#include "ns3/multi-model-spectrum-channel.h"
+#include "ns3/nstime.h"
 
 namespace ns3
 {
 
-// Classes
-template <typename Item>
-class DropTailQueue;
-class BleBBManager;
-class BleLinkController;
-class BleNetDevice;
-class QueueItem;
-
 /**
+ * \brief Link Layer state machine
  * \ingroup ble
- * \brief Implementation for the Link Manager of the BLE protocol
- * This implements the following features:
  *
+ * Handle scanning, advertising and connection of BLE devices.
  */
 class BleLinkManager : public Object
 {
@@ -84,7 +76,7 @@ class BleLinkManager : public Object
 
     void DoDispose();
 
-    static TypeId GetTypeId(void);
+    static TypeId GetTypeId();
 
     void SetState(State state);
     State GetState();
@@ -122,24 +114,24 @@ class BleLinkManager : public Object
     void SetConnEventCounter(uint16_t connEventCounter);
     void SetTransmitWindowOffset(Time transmitWindowOffset);
     void SetTransmitWindowSize(Time transmitWindowSize);
-    Time GetConnInterval(void);
-    uint16_t GetConnSlaveLatency(void);
-    Time GetConnSupervisionTimeout(void);
-    uint16_t GetConnEventCounter(void);
-    Time GetTransmitWindowOffset(void);
-    Time GetTransmitWindowSize(void);
+    Time GetConnInterval();
+    uint16_t GetConnSlaveLatency();
+    Time GetConnSupervisionTimeout();
+    uint16_t GetConnEventCounter();
+    Time GetTransmitWindowOffset();
+    Time GetTransmitWindowSize();
 
     /*
      * Returns the last Time that the connection was established
      * this equals the end of the last CONNECT_REQ PDU that was received.
      */
-    Time GetLastTimeConnectionEstablished(void);
+    Time GetLastTimeConnectionEstablished();
     void SetLastTimeConnectionEstablished(Time lasttime);
 
     /*
      * Returns the start of the previous transmit window.
      */
-    Time GetLastTransmitWindowTime(void);
+    Time GetLastTransmitWindowTime();
     void SetLastTransmitWindowTime(Time lasttime);
 
     // Returns the next time that the device can send
@@ -147,7 +139,7 @@ class BleLinkManager : public Object
     // Also, this time is set to be the beginning of
     // the last transmit window and will be used for the
     // calculation of the next transmit window.
-    Time GetNextTransmitWindowTime(void);
+    Time GetNextTransmitWindowTime();
 
     /*
      * Returns true if 'thisTime' is inside the transmitWindow
@@ -158,20 +150,20 @@ class BleLinkManager : public Object
     /*
      * Put packet in the queue / buffer, so it can be transmitted
      */
-    Ptr<DropTailQueue<QueueItem>> GetQueue(void);
+    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
 
     void SetCurrentPacket(Ptr<Packet> packet);
-    Ptr<Packet> GetCurrentPacket(void);
+    Ptr<Packet> GetCurrentPacket();
 
-    void StartTransmitWindow(void);
-    void EndTransmitWindow(void);
-    void PrepareNextTransmitWindow(void);
+    void StartTransmitWindow();
+    void EndTransmitWindow();
+    void PrepareNextTransmitWindow();
 
-    void HandleTXDone(void);
-    void SendNextPacket(void);
+    void HandleTXDone();
+    void SendNextPacket();
 
     void SetPeerHasMoreData(bool md);
-    bool GetPeerHasMoreData(void);
+    bool GetPeerHasMoreData();
 
     /*
      * If true: SLAVE will answer so the connection is not lost
@@ -191,9 +183,9 @@ class BleLinkManager : public Object
     bool GetMyLastMD();
 
     // Returns true if TX new data
-    bool ManageSequenceNumberTX(void);
+    bool ManageSequenceNumberTX();
     // Returns true if RX new data
-    bool ManageSequenceNumberRX(void);
+    bool ManageSequenceNumberRX();
 
     void SetSN(bool sn);
     void SetNESN(bool nesn);
@@ -243,7 +235,7 @@ class BleLinkManager : public Object
     Time m_transmitWindowSize;
 
     // Packet buffer
-    Ptr<DropTailQueue<QueueItem>> m_queue;
+    Ptr<DropTailQueue<BleQueueDiscItem>> m_queue;
 
     Ptr<BleBBManager> m_bbManager;
     Ptr<Packet> m_currentPacket;
@@ -272,5 +264,7 @@ class BleLinkManager : public Object
     uint8_t m_dataChannelIndex;
     std::vector<uint8_t> m_usedChannels;
 };
+
 } // namespace ns3
+
 #endif /* BLE_LINK_MANAGER_H */

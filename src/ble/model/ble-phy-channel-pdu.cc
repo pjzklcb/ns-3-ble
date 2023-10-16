@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019 Orange Labs
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -28,9 +28,9 @@ namespace ns3
 NS_LOG_COMPONENT_DEFINE("BlePhyChannelPdu");
 
 BlePhyChannelPdu::BlePhyChannelPdu(Ptr<const Packet> p, const BleLinkLayerHeader& header)
-    : m_header(header),
-      m_packet(p)
+    : m_header(header)
 {
+    m_packet = p;
 }
 
 BlePhyChannelPdu::~BlePhyChannelPdu()
@@ -76,65 +76,20 @@ BlePhyChannelPdu::GetProtocolDataUnit() const
 {
     Ptr<Packet> pdu = GetPacket()->Copy();
     pdu->AddHeader(m_header);
-    AddWifiMacTrailer(pdu);
     return pdu;
 }
 
 void
-BlePhyChannelPdu::AssignSeqNo(uint16_t seqNo)
+BlePhyChannelPdu::AssignSeqNo(bool seqNo)
 {
     NS_LOG_FUNCTION(this << seqNo);
-
-    m_header.SetSequenceNumber(seqNo);
-    // if this is an alias, set the sequence number on the original copy, too
-    if (auto originalPtr = std::get_if<ALIAS>(&m_instanceInfo))
-    {
-        (*originalPtr)->m_header.SetSequenceNumber(seqNo);
-    }
-    GetOriginalInfo().m_seqNoAssigned = true;
-}
-
-bool
-BlePhyChannelPdu::HasSeqNoAssigned() const
-{
-    return GetOriginalInfo().m_seqNoAssigned;
-}
-
-void
-BlePhyChannelPdu::UnassignSeqNo()
-{
-    GetOriginalInfo().m_seqNoAssigned = false;
+    m_header.SetSN(seqNo);
 }
 
 void
 BlePhyChannelPdu::Print(std::ostream& os) const
 {
-    os << m_header.GetTypeString() << ", payloadSize=" << GetPacketSize()
-       << ", to=" << m_header.GetAddr1() << ", seqN=" << m_header.GetSequenceNumber()
-       << ", duration/ID=" << m_header.GetDuration();
-    if (m_header.IsQosData())
-    {
-        os << ", tid=" << +m_header.GetQosTid();
-        if (m_header.IsQosNoAck())
-        {
-            os << ", ack=NoAck";
-        }
-        else if (m_header.IsQosAck())
-        {
-            os << ", ack=NormalAck";
-        }
-        else if (m_header.IsQosBlockAck())
-        {
-            os << ", ack=BlockAck";
-        }
-    }
-    os << ", queued=" << IsQueued();
-    if (IsQueued())
-    {
-        os << ", residualLifetime=" << (GetExpiryTime() - Simulator::Now()).As(Time::US)
-           << ", inflight=" << IsInFlight();
-    }
-    os << ", packet=" << GetPacket();
+    os << m_header << ", payloadSize=" << GetPacketSize() << ", packet=" << GetPacket();
 }
 
 std::ostream&

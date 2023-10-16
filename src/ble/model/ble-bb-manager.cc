@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KULeuven
  *
@@ -16,20 +15,13 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-bb-manager.h"
 
 #include "ns3/log.h"
-#include <ns3/ble-link-controller.h>
-#include <ns3/ble-link.h>
-#include <ns3/ble-mac-header.h>
-#include <ns3/ble-net-device.h>
-#include <ns3/ble-phy.h>
-#include <ns3/drop-tail-queue.h>
-#include <ns3/multi-model-spectrum-channel.h>
-#include <ns3/queue-item.h>
-#include <ns3/simulator.h>
+#include "ns3/multi-model-spectrum-channel.h"
 
 namespace ns3
 {
@@ -41,16 +33,14 @@ NS_OBJECT_ENSURE_REGISTERED(BleBBManager);
 TypeId
 BleBBManager::GetTypeId(void)
 {
-    static TypeId tid = 
-        TypeId("ns3::BleBBManager")
-            .SetParent<Object>()
-            .SetGroupName("BLE")
-            .AddConstructor<BleBBManager>()
-            .AddAttribute("BleNetDevice",
-                          "The Net Device of this device.",
-                          PointerValue(),
-                          MakePointerAccessor(&BleBBManager::m_netDevice),
-                          MakePointerChecker<Object>());
+    static TypeId tid = TypeId("ns3::BleBBManager")
+                            .SetParent<Object>()
+                            .AddConstructor<BleBBManager>()
+                            .AddAttribute("BleNetDevice",
+                                          "The Net Device of this device.",
+                                          PointerValue(),
+                                          MakePointerAccessor(&BleBBManager::m_netDevice),
+                                          MakePointerChecker<Object>());
     return tid;
 }
 
@@ -67,7 +57,27 @@ BleBBManager::~BleBBManager()
 void
 BleBBManager::DoDispose()
 {
-    NS_LOG_FUNCTION(this);
+    NS_LOG_FUNCTION_NOARGS();
+    if (m_activeLinkManager)
+    {
+        m_activeLinkManager->Dispose();
+        m_activeLinkManager = nullptr;
+    }
+    for (auto& lm : m_linkManagers)
+    {
+        if (lm)
+        {
+            lm->Dispose();
+            lm = nullptr;
+        }
+    }
+    m_linkManagers.clear();
+    if (m_netDevice)
+    {
+        m_netDevice->Dispose();
+        m_netDevice = nullptr;
+    }
+    Object::DoDispose();
 }
 
 BleBBManager::BleBBManager(Ptr<BleNetDevice> bleNetDevice)
@@ -85,41 +95,41 @@ BlePhy::State
 BleBBManager::GetPhyState()
 {
     NS_LOG_FUNCTION(this);
-    return this->GetPhy()->GetState();
+    return GetPhy()->GetState();
 }
 
 Ptr<BlePhy>
 BleBBManager::GetPhy()
 {
     NS_LOG_FUNCTION(this);
-    return this->GetNetDevice()->GetPhy();
+    return GetNetDevice()->GetPhy();
 }
 
-Ptr<DropTailQueue<QueueItem>>
-BleBBManager::GetQueue(void)
+Ptr<DropTailQueue<BleQueueDiscItem>>
+BleBBManager::GetQueue()
 {
     NS_LOG_FUNCTION(this);
-    return this->GetNetDevice()->GetQueue();
+    return GetNetDevice()->GetQueue();
 }
 
 Ptr<BleLinkController>
 BleBBManager::GetLinkController()
 {
     NS_LOG_FUNCTION(this);
-    return this->GetNetDevice()->GetLinkController();
+    return GetNetDevice()->GetLinkController();
 }
 
 Ptr<Packet>
 BleBBManager::GetCurrentPacket()
 {
-    return this->GetLinkController()->GetCurrentPacket();
+    return GetLinkController()->GetCurrentPacket();
 }
 
 void
 BleBBManager::SetCurrentPacket(Ptr<Packet> packet)
 {
     NS_LOG_FUNCTION(this);
-    this->GetLinkController()->SetCurrentPacket(packet);
+    GetLinkController()->SetCurrentPacket(packet);
 }
 
 void
@@ -127,13 +137,13 @@ BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
 {
     if (lm)
     {
-        NS_ASSERT(this->m_activeLinkManager);
+        NS_ASSERT(!m_activeLinkManager);
     }
     else
     {
-        NS_ASSERT(this->GetPhyState() == BlePhy::State::IDLE);
+        NS_ASSERT(GetPhyState() == BlePhy::State::IDLE);
     }
-    this->m_activeLinkManager = lm;
+    m_activeLinkManager = lm;
 }
 
 Ptr<BleLinkManager>
@@ -150,7 +160,7 @@ void
 BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
 {
     NS_LOG_FUNCTION(this << linkManager);
-    NS_ASSERT(linkManager->GetAssociatedLink());
+    NS_ASSERT(linkManager->GetAssociatedLink() != 0);
     if (!linkManager->GetAssociatedLink()->GetMaster())
     {
         // Link has no master set, this BBManager becomes master
@@ -187,7 +197,7 @@ BleBBManager::CreateLinkScheduledMultipleNodes(std::list<Ptr<BleBBManager>> othe
 
     // Manage my LinkManager
     Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
-    NS_ASSERT(myLinkManager->GetQueue());
+    NS_ASSERT(myLinkManager->GetQueue() != 0);
 
     myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
     myLinkManager->SetUsedChannels((chmap));
@@ -234,7 +244,7 @@ BleBBManager::CreateLinkScheduled(Ptr<BleBBManager> otherBBManager,
     Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
     Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
 
-    NS_ASSERT(myLinkManager->GetQueue());
+    NS_ASSERT(myLinkManager->GetQueue() != 0);
 
     myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
     otherLinkManager->SetBBManager(otherBBManager);
@@ -276,7 +286,7 @@ BleBBManager::CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role 
     Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
     Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
 
-    NS_ASSERT(myLinkManager->GetQueue());
+    NS_ASSERT(myLinkManager->GetQueue() != 0);
 
     myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
     otherLinkManager->SetBBManager(otherBBManager);
@@ -327,8 +337,8 @@ BleBBManager::LinkExists(Ptr<BleLink> link)
     for (it = m_linkManagers.begin(); it != m_linkManagers.end(); ++it)
     {
         Ptr<BleLinkManager> lm = *it;
-        NS_ASSERT(lm->GetAssociatedLink());
-        NS_ASSERT(link);
+        NS_ASSERT(lm->GetAssociatedLink() != 0);
+        NS_ASSERT(link != 0);
         if (lm->GetAssociatedLink() == link)
         {
             return true;
@@ -358,7 +368,7 @@ BleBBManager::SetPhy(Ptr<BlePhy> phy)
 }
 
 bool
-BleBBManager::LinkExists(Mac16Address address)
+BleBBManager::LinkExists(BleAccessAddress address)
 {
     NS_LOG_FUNCTION(this);
     std::list<Ptr<BleLinkManager>>::iterator it;
@@ -367,16 +377,15 @@ BleBBManager::LinkExists(Mac16Address address)
         std::list<Ptr<BleBBManager>>::iterator it2;
         Ptr<BleLinkManager> lm = *it;
         Ptr<BleLink> temp = lm->GetAssociatedLink();
-        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST && address == Mac16Address("FF:FF"))
+        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST &&
+            address == BleAccessAddress::GetBroadcast())
             return true;
         std::list<Ptr<BleBBManager>> all_devices = temp->GetLinkedDevices();
         for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
         {
             Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm);
             Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd);
-            if (nd->GetAddress16() == address &&
+            if (nd->GetAddress() == address.ConvertTo() &&
                 temp->GetLinkType() != BleLink::LinkType::BROADCAST)
             {
                 return true;
@@ -387,7 +396,7 @@ BleBBManager::LinkExists(Mac16Address address)
 }
 
 Ptr<BleLinkManager>
-BleBBManager::GetLinkManager(Mac16Address address)
+BleBBManager::GetLinkManager(BleAccessAddress address)
 {
     NS_LOG_FUNCTION(this);
     std::list<Ptr<BleLinkManager>>::iterator it;
@@ -396,16 +405,15 @@ BleBBManager::GetLinkManager(Mac16Address address)
         std::list<Ptr<BleBBManager>>::iterator it2;
         Ptr<BleLinkManager> lm = *it;
         Ptr<BleLink> temp = lm->GetAssociatedLink();
-        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST && address == Mac16Address("FF:FF"))
+        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST &&
+            address == BleAccessAddress::GetBroadcast())
             return lm;
         std::list<Ptr<BleBBManager>> all_devices = temp->GetLinkedDevices();
         for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
         {
             Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm);
             Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd);
-            if (nd->GetAddress16() == address &&
+            if (nd->GetAddress() == address.ConvertTo() &&
                 temp->GetLinkType() != BleLink::LinkType::BROADCAST)
             {
                 return lm;
@@ -418,7 +426,7 @@ BleBBManager::GetLinkManager(Mac16Address address)
 }
 
 Ptr<BleLink>
-BleBBManager::GetLink(Mac16Address address)
+BleBBManager::GetLink(BleAccessAddress address)
 {
     NS_LOG_FUNCTION(this);
     std::list<Ptr<BleLinkManager>>::iterator it;
@@ -427,16 +435,17 @@ BleBBManager::GetLink(Mac16Address address)
         std::list<Ptr<BleBBManager>>::iterator it2;
         Ptr<BleLinkManager> lm = *it;
         Ptr<BleLink> temp = lm->GetAssociatedLink();
-        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST && address == Mac16Address("FF:FF"))
+        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST &&
+            address == BleAccessAddress::GetBroadcast())
             return temp;
         std::list<Ptr<BleBBManager>> all_devices = temp->GetLinkedDevices();
         for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
         {
             Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm);
+            NS_ASSERT(bbm != 0);
             Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd);
-            if (nd->GetAddress16() == address &&
+            NS_ASSERT(nd != 0);
+            if (nd->GetAddress() == address.ConvertTo() &&
                 temp->GetLinkType() != BleLink::LinkType::BROADCAST)
             {
                 return temp;
@@ -464,29 +473,25 @@ void
 BleBBManager::HandlePacket()
 {
     NS_LOG_FUNCTION(this);
-    while (this->GetNetDevice()->GetQueue()->IsEmpty() == false)
+    while (GetNetDevice()->GetQueue()->IsEmpty() == false)
     {
         NS_LOG_INFO("Queue is not empty");
-        Ptr<QueueItem> item = this->GetNetDevice()->GetQueue()->Dequeue();
-        NS_ASSERT(item);
+        Ptr<BleQueueDiscItem> item = GetNetDevice()->GetQueue()->Dequeue();
         Ptr<Packet> packet = item->GetPacket();
+        BleAccessAddress accessAddress = BleAccessAddress::ConvertFrom(item->GetAddress());
 
-        // Check dest address in header and get a link to the address
-        BleLinkLayerHeader macheader;
-        packet->PeekHeader(macheader);
-        Mac16Address destAddr = macheader.GetDestAddr();
-        NS_LOG_INFO("Destination addr of current packet: " << destAddr);
-        bool linkExists = LinkExists(destAddr);
+        NS_LOG_INFO("Destination addr of current packet: " << accessAddress);
+        bool linkExists = LinkExists(accessAddress);
         if (!linkExists)
         {
-            NS_LOG_ERROR(" No link exists to destination address " << destAddr);
+            NS_LOG_ERROR(" No link exists to destination address " << accessAddress);
             // (if time allows: implement:) setup a link to the destination address
             NS_ASSERT(linkExists);
         }
         else
         {
             NS_LOG_INFO(" Link to destination of current packet exists ");
-            Ptr<BleLinkManager> activeLinkManager = GetLinkManager(destAddr);
+            Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
             activeLinkManager->GetQueue()->Enqueue(item);
         }
     } // Queue was not empty

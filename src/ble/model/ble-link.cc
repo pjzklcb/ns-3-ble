@@ -37,11 +37,9 @@ NS_OBJECT_ENSURE_REGISTERED(BleLink);
 TypeId
 BleLink::GetTypeId(void)
 {
-    static TypeId tid = 
-        TypeId("ns3::BleLink")
-            .SetParent<Object>()
-            .SetGroupName("BLE")
-            .AddConstructor<BleLink>();
+    static TypeId tid = TypeId("ns3::BleLink").SetParent<Object>().AddConstructor<BleLink>()
+        // Add attributes and tracesources
+        ;
     return tid;
 }
 

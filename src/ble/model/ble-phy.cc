@@ -1,6 +1,5 @@
-/* -*- Mode:Ci++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
- * Copyright (c) 2009 CTTC
+ * Copyright (c) 2021
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -52,11 +51,7 @@ NS_OBJECT_ENSURE_REGISTERED(BlePhy);
 TypeId
 BlePhy::GetTypeId(void)
 {
-    static TypeId tid =
-        TypeId("ns3::BlePhy")
-			.SetParent<SpectrumPhy>()
-			.SetGroupName("BLE")
-			.AddConstructor<BlePhy>();
+    static TypeId tid = TypeId("ns3::BlePhy").SetParent<Object>().AddConstructor<BlePhy>();
     return tid;
 }
 
@@ -268,7 +263,7 @@ BlePhy::StartTx(Ptr<Packet> packet)
         txParams->psd = m_txPsd;
         txParams->txAntenna = m_antenna;
         txParams->SetChannel(m_channelIndex);
-        NS_ASSERT(m_channel);
+        NS_ASSERT(m_channel != 0);
         m_channel->StartTx(txParams);
         Simulator::Schedule(txParams->duration, &BlePhy::EndTx, this, packet->Copy());
         NS_LOG_INFO("EndTx event scheduled in: " << txParams->duration);
@@ -283,7 +278,7 @@ BlePhy::EndTx(Ptr<Packet> packet)
     NS_LOG_FUNCTION(this);
     this->ChangeState(BlePhy::State::IDLE);
 
-    NS_ASSERT(this->GetBBManager()->GetActiveLinkManager());
+    NS_ASSERT(this->GetBBManager()->GetActiveLinkManager() != 0);
     this->GetBBManager()->GetActiveLinkManager()->HandleTXDone();
     NS_LOG_INFO("Packet transmission done");
     m_transmissionEnd(packet);

@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KULeuven
  *
@@ -16,13 +15,14 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-link-controller.h"
 
 #include "ns3/ble-bb-manager.h"
 #include "ns3/ble-link-manager.h"
-#include "ns3/ble-mac-header.h"
+#include "ns3/ble-link-layer-header.h"
 #include "ns3/ble-net-device.h"
 #include "ns3/ble-phy.h"
 #include "ns3/log.h"
@@ -40,13 +40,12 @@ BleLinkController::GetTypeId(void)
     static TypeId tid =
         TypeId("ns3::BleLinkController")
             .SetParent<Object>()
-            .SetGroupName("BLE")
             .AddConstructor<BleLinkController>()
             // Add attributes and tracesources
             .AddTraceSource("MacTx",
                             "Trace source indicating a packet has arrived "
                             "for transmission by this device",
-                            MakeTraceSourceAccessor(&BleLinkController::m_macTxTrace),
+                            MakeTraceSourceAccessor(&BleLinkController::m_llTxTrace),
                             "ns3::Packet::TracedCallback");
     return tid;
 }
@@ -205,7 +204,7 @@ BleLinkController::StartTransmissionNoArgs()
     if (StartTransmission(this->GetCurrentPacket()->Copy(), false))
     {
         retransmissionCount++;
-        m_macTxTrace(this->GetCurrentPacket());
+        m_llTxTrace(this->GetCurrentPacket());
         // Get lastSend time
         lastSend = Simulator::Now();
     }
@@ -221,14 +220,14 @@ BleLinkController::StartTransmission(Ptr<Packet> packet, bool ackPacket)
     NS_LOG_FUNCTION(this);
     // Set parameters of phy device
 
-    if (this->GetPhy()->GetState() != BlePhy::State::IDLE)
+    if (GetPhy()->GetState() != BlePhy::State::IDLE)
     {
         NS_LOG_WARN("Phy is busy at the moment, "
                     "not possible to change to TX state, current PHY State = "
                     << this->GetPhy()->GetState());
         return false;
     }
-    return this->GetPhy()->PrepareTX(packet);
+    return GetPhy()->PrepareTX(packet);
 }
 
 void
@@ -254,11 +253,11 @@ void
 BleLinkController::StartPacketTransmission(Ptr<BleLinkManager> lm)
 {
     NS_LOG_FUNCTION(this);
-    NS_ASSERT(lm->GetCurrentPacket() != 0);
+    NS_ASSERT(lm->GetCurrentPacket());
 
     if (StartTransmission(lm->GetCurrentPacket()->Copy(), false))
     {
-        m_macTxTrace(lm->GetCurrentPacket());
+        m_llTxTrace(lm->GetCurrentPacket());
     }
     else
     {

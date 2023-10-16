@@ -1,6 +1,5 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -15,25 +14,20 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *  Based on lora-application from the lora ns-3 module,
- *      designed by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
- *
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_APPLICATION_H
 #define BLE_APPLICATION_H
 
 #include "ns3/application.h"
+#include "ns3/ble-access-address.h"
 #include "ns3/callback.h"
 #include "ns3/event-id.h"
 #include "ns3/node.h"
 #include "ns3/nstime.h"
 #include "ns3/object.h"
 #include "ns3/ptr.h"
-#include <ns3/mac16-address.h>
 
 namespace ns3
 {
@@ -55,53 +49,48 @@ class BleApplication : public Application
      * \brief Get the type ID.
      * \return the object TypeId
      */
-    static TypeId GetTypeId(void);
+    static TypeId GetTypeId();
     BleApplication();
-    virtual ~BleApplication();
+    ~BleApplication() override;
 
+    /**
+     * Process the received BLE packet
+     *
+     * \param socket the socket between the Application and the Net Device
+     */
     void HandleBle(Ptr<Socket> socket);
+
+    /**
+     * Set the corresponding BLE Net Device
+     *
+     * \param device the BLE Net Device
+     */
     void SetNetDevice(Ptr<NetDevice> device);
 
+  protected:
+    void DoDispose() override;
+    void DoInitialize() override;
+
   private:
+    void StartApplication() override;
+    void StopApplication() override;
+
     /**
      * This function is the function to schedule a sensing event.
      * With every sensing event, we generate the packet.
      */
-    void Sense(void);
+    void Sense();
 
-    Mac16Address m_destination;
-    Ptr<NetDevice> m_device;
+    BleAccessAddress m_destination; //!< Access Address
+    Ptr<NetDevice> m_device;        //!< The BLE Net Device
 
-    EventId m_SenseEvent;
-    //!< The event that will fire at m_stopTime to end the application
-    Ptr<Socket> m_socket;
-    //!< The socket for this application.
-    // It sends directly to the netdevice (no routing!)
-    uint8_t m_dataSize; //!< The size of an empty message
-    uint8_t m_port;
-    //!< The port to use (this is equal to the port MAC field in Ble)
+    EventId m_senseEvent;   //!< The event that will fire at m_stopTime to end the application
+    Ptr<Socket> m_socket;   //!< The socket for this application. It sends directly to the netdevice
+                            //!< (no routing!)
+    uint8_t m_dataSize;     //!< The size of an empty message
+    uint8_t m_port;         //!< The port to use (this is equal to the port MAC field in BLE)
     Time m_interPacketTime; //!< The time between two packets
     Time m_timeOffset;      //!< Time before first packet is send
-  protected:
-    virtual void DoDispose(void);
-    virtual void DoInitialize(void);
-    /**
-     * \brief Application specific startup code
-     *
-     * The StartApplication method is called at the start time specified by Start
-     * This method should be overridden by all or most application
-     * subclasses.
-     */
-    void StartApplication(void);
-
-    /**
-     * \brief Application specific shutdown code
-     *
-     * The StopApplication method is called at the stop time specified by Stop
-     * This method should be overridden by all or most application
-     * subclasses.
-     */
-    void StopApplication(void);
 };
 
 } // namespace ns3

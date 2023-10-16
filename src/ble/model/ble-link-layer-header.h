@@ -1,6 +1,5 @@
-/* -*-  Mode: C++; c-file-style: "gnu"; indent-tabs-mode:nil; -*- */
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -15,79 +14,217 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- *  Author: kwong yin <kwong-sang.yin@boeing.com>
- *          Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *   Simplification and adaptation
- *   from the LoRa ns-3 module lora-mac-header,
- *   written by Brecht Reynders.
- *   This module can be found here:
- *   github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ *  Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_LINK_LAYER_HEADER_H
 #define BLE_LINK_LAYER_HEADER_H
 
+#include "ns3/ble-phy-channel-pdu.h"
 #include <ns3/header.h>
-#include <ns3/mac16-address.h>
 
 namespace ns3
 {
 
-/*
+/**
+ * Advertising Physical Channel PDU Type field
+ */
+enum BleAdvPduType
+{
+    ADV_IND,
+    ADV_DIRECT_IND,
+    ADV_NONCONN_IND,
+    SCAN_REQ,
+    AUX_SCAN_REQ,
+    SCAN_RSP,
+    CONNECT_IND,
+    AUX_CONNECT_REQ,
+    ADV_SCAN_IND,
+    ADV_EXT_IND,
+    AUX_ADV_IND,
+    AUX_SCAN_RSP,
+    AUX_SYNC_IND,
+    AUX_CHAIN_IND,
+    AUX_SYNC_SUBEVENT_IND,
+    AUX_SYNC_SUBEVENT_RSP,
+    AUX_CONNECT_RSP
+};
+
+/**
+ * Data Physical Channel PDU LLID field
+ */
+enum BleDataPduLlid
+{
+    // 0b00 is reserved
+    LL_DATA_PDU_CONTINUE = 0b01,
+    LL_DATA_PDU_START,
+    LL_CONTROL_PDU
+};
+
+/**
  * \ingroup ble
- * Represent the Mac Header
- * */
+ *
+ * Implements the BLE Link Layer Header
+ */
 class BleLinkLayerHeader : public Header
 {
   public:
-    BleLinkLayerHeader(void);
+    BleLinkLayerHeader();
+    /**
+     * Construct a LL header of the given type
+     *
+     * \param type the LL Physical Channel PDU type
+     */
+    BleLinkLayerHeader(BlePhyChannelPduType type);
+    ~BleLinkLayerHeader() override;
 
-    ~BleLinkLayerHeader(void);
+    /**
+     * \brief Get the type ID.
+     * \return the object TypeId
+     */
+    static TypeId GetTypeId();
 
-    Mac16Address GetDestAddr(void) const;
-    Mac16Address GetSrcAddr(void) const;
+    TypeId GetInstanceTypeId() const override;
+    void Print(std::ostream& os) const override;
+    uint32_t GetSerializedSize() const override;
+    void Serialize(Buffer::Iterator start) const override;
+    uint32_t Deserialize(Buffer::Iterator start) override;
 
-    uint16_t GetProtocol(void) const;
+    /// Advertising Physical Channel PDU
+    /**
+     * Set the PDU Type field with the given type
+     *
+     * \param type the Advertising Physical Channel PDU Type
+     */
+    void SetPduType(BleAdvPduType type);
+    /**
+     * Set the Channel Selection bit
+     *
+     * \param chSel the channel selection algorithm indication
+     */
+    void SetChSel(bool chSel);
+    /**
+     * Set the Tx Address indication
+     *
+     * \param txAdd the Tx Address indication
+     */
+    void SetTxAdd(bool txAdd);
+    /**
+     * Set the Rx Address indication
+     *
+     * \param rxAdd the Rx Address indication
+     */
+    void SetRxAdd(bool rxAdd);
 
-    bool GetNESN(void) const; // Get Next Expected Sequence Number bit
-    bool GetSN(void) const;   // Get Sequence Number bit
-    bool GetMD(void) const;   // Get More Data bit
-    uint8_t GetLLID(void) const;
-    uint8_t GetLength(void) const;
+    /**
+     * Return the PDU Type field
+     *
+     * \return the Advertising Physical Channel PDU Type
+     */
+    BleAdvPduType GetPduType() const;
+    /**
+     * Return the Channel Selection bit
+     *
+     * \return ChSel bit
+     */
+    bool GetChSel() const;
+    /**
+     * Return the Tx Address indication
+     *
+     * \return TxAdd bit
+     */
+    bool GetTxAdd() const;
+    /**
+     * Return the Rx Address indication
+     *
+     * \return RxAdd bit
+     */
+    bool GetRxAdd() const;
 
-    void SetSrcAddr(Mac16Address addr);
-    void SetDestAddr(Mac16Address addr);
-
-    void SetProtocol(uint16_t protocol);
-
+    /// Data Physical Channel PDU
+    /**
+     * Set the LLID field
+     *
+     * \param llid the LLID of the Data Phyiscal Channel PDU
+     */
+    void SetLLID(BleDataPduLlid llid);
+    /**
+     * Set the NESN field
+     *
+     * \param nesn the Next Expected Sequence Number
+     */
     void SetNESN(bool nesn);
+    /**
+     * Set the SN field
+     *
+     * \param sn the Sequence Number
+     */
     void SetSN(bool sn);
+    /**
+     * Set the MD field
+     *
+     * \param md the More Data
+     */
     void SetMD(bool md);
-    void SetLLID(uint8_t llid);
-    void SetLength(uint8_t length);
 
-    std::string GetName(void) const;
-    static TypeId GetTypeId(void);
-    virtual TypeId GetInstanceTypeId(void) const;
-    void Print(std::ostream& os) const;
-    uint32_t GetSerializedSize(void) const;
-    void Serialize(Buffer::Iterator start) const;
-    uint32_t Deserialize(Buffer::Iterator start);
+    /**
+     * Return the LLID field
+     *
+     * \return the LLID of the Data Phyiscal Channel PDU
+     */
+    BleDataPduLlid GetLLID() const;
+    /**
+     * Get Next Expected Sequence Number bit
+     *
+     * \return the Next Expected Sequence Number bit
+     */
+    bool GetNESN() const;
+    /**
+     * Get Sequence Number bit
+     *
+     * \return the Sequence Number bit
+     */
+    bool GetSN() const;
+    /**
+     * Get More Data bit
+     *
+     * \return the More Data bit
+     */
+    bool GetMD() const;
+
+    /**
+     * Set the Length field
+     *
+     * \param length the length of the payload
+     */
+    void SetLength(uint8_t length);
+    /**
+     * Return the Length field
+     *
+     * \return the length of the payload
+     */
+    uint8_t GetLength() const;
 
   private:
-    /* Addressing fields */
-    Mac16Address m_src_addr;  // 0 or 8 Octet
-    Mac16Address m_dest_addr; // 0 or 8 Octet
+    BlePhyChannelPduType m_type; //!< Physical Channel PDU Type
 
-    uint16_t m_protocol;
+    /// Advertising Physical Channel PDU
+    BleAdvPduType m_pduType; //!< Advertising Physical Channel PDU Type
+    bool m_advRfu;           //!< Reserved for future use
+    bool m_chSel;            //!< Channel Selection Algorithm indication
+    bool m_txAdd;            //!< Tx Device Address is public or random
+    bool m_rxAdd;            //!< Rx Device Address is public or random
 
-    bool m_nesn;
-    bool m_sn;
-    bool m_md;
-    uint8_t m_llid;   // this is only 2 bits
-    uint8_t m_length; // 5 bits long
-    uint8_t m_rfu;    // 6 bits reserved for future use
-};                    // BleLinkLayerHeader
+    /// Data Physical Channel PDU
+    BleDataPduLlid m_llid; //!< LLID
+    bool m_nesn;           //!< Next Expected Sequence Number
+    bool m_sn;             //!< Sequence Number
+    bool m_md;             //!< More Data
+    bool m_cp;             //!< CTEInfo Present
+    uint8_t m_dataRfu;     //!< 2 bits reserved for future use
+
+    uint8_t m_length; //!< Length of the payload
+};
 
 }; // namespace ns3
 

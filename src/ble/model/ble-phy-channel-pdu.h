@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019 Orange Labs
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -31,40 +31,14 @@ namespace ns3
 
 class BleAirInterfacePacket;
 
-enum BleLLPduType
+/**
+ * Physical Channel PDU type
+ */
+enum BlePhyChannelPduType
 {
     ADVERTISING,
     DATA,
     ISOCHRONOUS
-};
-
-enum BleAdvPhyChannelPduType
-{
-    ADV_IND,
-    ADV_DIRECT_IND,
-    ADV_NONCONN_IND,
-    SCAN_REQ,
-    AUX_SCAN_REQ,
-    SCAN_RSP,
-    CONNECT_IND,
-    AUX_CONNECT_REQ,
-    ADV_SCAN_IND,
-    ADV_EXT_IND,
-    AUX_ADV_IND,
-    AUX_SCAN_RSP,
-    AUX_SYNC_IND,
-    AUX_CHAIN_IND,
-    AUX_SYNC_SUBEVENT_IND,
-    AUX_SYNC_SUBEVENT_RSP,
-    AUX_CONNECT_RSP
-};
-
-enum BleDataPhyChannelLLId
-{
-    // 0b00 is reserved
-    LL_DATA_PDU_CONTINUE = 0b01,
-    LL_DATA_PDU_START,
-    LL_CONTROL_PDU
 };
 
 enum BleLLControlOpcode : uint8_t
@@ -120,44 +94,36 @@ class BlePhyChannelPdu : public SimpleRefCount<BlePhyChannelPdu>
 
     /**
      * \brief Return the size of the packet stored by this item, including header
-     *        size and trailer size
+     *        size
      *
      * \return the size of the packet stored by this item in bytes.
      */
     uint32_t GetSize() const;
 
     /**
-     * \brief Return the size in bytes of the packet or control header or management
+     * \brief Return the size in bytes of the packet or Advertising header or Data
      *        header stored by this item.
      *
-     * \return the size in bytes of the packet or control header or management header
+     * \return the size in bytes of the packet or Advertising header or Data header
      *         stored by this item
      */
     uint32_t GetPacketSize() const;
-    
+
     /**
-     * \brief Get the MAC protocol data unit (MPDU) corresponding to this item
-     *        (i.e. a copy of the packet stored in this item wrapped with MAC
-     *        header and trailer)
+     * \brief Get the LL Physical Channel PDU corresponding to this item
+     *        (i.e. a copy of the packet stored in this item wrapped with LL
+     *        header)
      * \return the MAC protocol data unit corresponding to this item.
      */
     Ptr<Packet> GetProtocolDataUnit() const;
 
     /**
-     * Set the sequence number of this MPDU (and of the original copy, if this is an alias)
-     * to the given value. Also, record that a sequence number has been assigned to this MPDU.
+     * Set the sequence number of this Data PDU to the given value. Also, record that a sequence
+     * number has been assigned to this PDU.
      *
      * \param seqNo the given sequence number
      */
-    void AssignSeqNo(uint16_t seqNo);
-    /**
-     * \return whether a sequence number has been assigned to this MPDU
-     */
-    bool HasSeqNoAssigned() const;
-    /**
-     * Record that a sequence number is no (longer) assigned to this MPDU.
-     */
-    void UnassignSeqNo();
+    void AssignSeqNo(bool seqNo);
 
     /**
      * \brief Print the item contents.
@@ -167,7 +133,7 @@ class BlePhyChannelPdu : public SimpleRefCount<BlePhyChannelPdu>
 
   private:
     BleLinkLayerHeader m_header; //!< BLE LL header associated with the packet
-    Ptr<const Packet> packet;    //!< payload contained in this PDU
+    Ptr<const Packet> m_packet;  //!< payload contained in this PDU
 };
 
 /**

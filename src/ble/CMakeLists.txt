@@ -12,6 +12,7 @@ set(source_files
     model/ble-link-layer-header.cc
     model/ble-link-layer-trailer.cc
     model/ble-application.cc
+    model/ble-queue-disc-item.cc
     helper/ble-helper.cc
 )
 
@@ -30,6 +31,7 @@ set(header_files
     model/ble-link-layer-header.h
     model/ble-link-layer-trailer.h
     model/ble-application.h
+    model/ble-queue-disc-item.h
     helper/ble-helper.h
 )
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019 Orange Labs
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -20,6 +20,8 @@
 #ifndef BLE_AIR_INTERFACE_PACKET_H
 #define BLE_AIR_INTERFACE_PACKET_H
 
+#include "ble-link-layer-trailer.h"
+
 #include "ns3/ble-access-address.h"
 
 namespace ns3
@@ -27,7 +29,7 @@ namespace ns3
 
 class BlePhyChannelPdu;
 
-enum BlePhy
+enum BlePhyType
 {
     LE_1M_PHY,
     LE_2M_PHY,
@@ -65,7 +67,7 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
      */
     BleAirInterfacePacket(Ptr<const BlePhyChannelPdu> pdu,
                           const BleAccessAddress& accessAddress,
-                          const BlePhy& phy);
+                          const BlePhyType& phy);
     /**
      * Destructor for WifiPpdu.
      */
@@ -89,7 +91,36 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
      * Get the preamble of the packet.
      * \return the preamble of the packet
      */
-    WifiPreamble GetPreamble() const;
+    BlePreamble GetPreamble() const;
+
+    /**
+     * \brief Get the trailer stored in this item
+     * \return the trailer stored in this item.
+     */
+    const BleLinkLayerTrailer& GetTrailer() const;
+
+    /**
+     * \brief Get the trailer stored in this item
+     * \return the trailer stored in this item.
+     */
+    BleLinkLayerTrailer& GetTrailer();
+
+    /**
+     * \brief Return the size of the packet stored by this item, including trailer
+     *        size
+     *
+     * \return the size of the PDU stored by this item in bytes.
+     */
+    uint32_t GetSize() const;
+
+    /**
+     * \brief Return the size in bytes of the packet or Advertising header or Data
+     *        header stored by this item.
+     *
+     * \return the size in bytes of the packet or Advertising header or Data header
+     *         stored by this item
+     */
+    uint32_t GetPacketSize() const;
 
     /**
      * \brief Print the packet contents.
@@ -103,10 +134,10 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
     virtual Ptr<BleAirInterfacePacket> Copy() const;
 
     /**
-     * Return the BLE PHY
-     * \return the BLE PHY
+     * Return the BLE PHY type
+     * \return the BLE PHY type
      */
-    BlePhy GetBlePhy() const;
+    BlePhyType GetBlePhyType() const;
 
   private:
     /**
@@ -115,10 +146,13 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
      */
     virtual std::string PrintPayload() const;
 
-    BlePreamble m_preamble;          //!< the packet preamble
-    Ptr<BlePhyChannelPdu> m_pdu;         //!< the physical channel PDU contained in this packet
-    BlePhy m_phy; //!< the BLE PHY
+    BlePreamble m_preamble;            //!< the packet preamble
+    BleAccessAddress m_accessAddress;  //!< the Access Address of the packet
+    Ptr<const BlePhyChannelPdu> m_pdu; //!< the physical channel PDU contained in this packet
+    BlePhyType m_phy;                  //!< the BLE PHY type
+    BleLinkLayerTrailer m_crc;         //!< the 24-bit CRC trailer
 };
+
 /**
  * \brief Stream insertion operator.
  *
