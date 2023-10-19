@@ -25,8 +25,9 @@
 #ifndef BLE_SPECTRUM_SIGNAL_PARAMETERS_H
 #define BLE_SPECTRUM_SIGNAL_PARAMETERS_H
 
+#include "ble-air-interface-packet.h"
+
 #include <ns3/event-id.h>
-#include <ns3/packet.h>
 #include <ns3/spectrum-signal-parameters.h>
 
 namespace ns3
@@ -53,7 +54,7 @@ struct BleSpectrumSignalParameters : public SpectrumSignalParameters
     /**
      * The packet burst being transmitted with this signal
      */
-    Ptr<Packet> packet;
+    Ptr<BleAirInterfacePacket> aip;
     uint8_t m_channel;
     void SetChannel(uint8_t channel);
     uint8_t GetChannel(void);

@@ -21,21 +21,33 @@
 #ifndef BLE_LINK_MANAGER_H
 #define BLE_LINK_MANAGER_H
 
-#include "ble-bb-manager.h"
 #include "ble-link.h"
-#include "ble-net-device.h"
-#include "ble-phy.h"
+#include "ble-phy-channel-pdu.h"
 #include "ble-queue-disc-item.h"
 #include "constants.h"
 
 #include "ns3/ble-access-address.h"
+#include "ns3/callback.h"
 #include "ns3/drop-tail-queue.h"
 #include "ns3/generic-phy.h"
 #include "ns3/multi-model-spectrum-channel.h"
 #include "ns3/nstime.h"
+#include "ns3/object.h"
+#include "ns3/packet.h"
+#include "ns3/pointer.h"
+#include "ns3/ptr.h"
+#include "ns3/simulator.h"
+#include "ns3/traced-callback.h"
 
 namespace ns3
 {
+
+template <typename Item>
+class DropTailQueue;
+
+class BleBBManager;
+class BleLinkController;
+class BleNetDevice;
 
 /**
  * \brief Link Layer state machine
@@ -152,14 +164,14 @@ class BleLinkManager : public Object
      */
     Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
 
-    void SetCurrentPacket(Ptr<Packet> packet);
-    Ptr<Packet> GetCurrentPacket();
+    void SetCurrentPacket(Ptr<BlePhyChannelPdu> pdu);
+    Ptr<BlePhyChannelPdu> GetCurrentPacket();
 
     void StartTransmitWindow();
     void EndTransmitWindow();
     void PrepareNextTransmitWindow();
 
-    void HandleTXDone();
+    void HandleTxDone();
     void SendNextPacket();
 
     void SetPeerHasMoreData(bool md);
@@ -238,7 +250,7 @@ class BleLinkManager : public Object
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue;
 
     Ptr<BleBBManager> m_bbManager;
-    Ptr<Packet> m_currentPacket;
+    Ptr<BlePhyChannelPdu> m_currentPdu;
     bool m_currentIsDummy;
 
     bool m_nextExpectedSequenceNumber;

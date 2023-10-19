@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2009 CTTC
  *
@@ -16,10 +15,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Nicola Baldo <nbaldo@cttc.es>
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_PHY_H
@@ -27,10 +23,12 @@
 
 #include "ble-error-model.h"
 #include "ble-spectrum-signal-parameters.h"
+#include "ble-air-interface-packet.h"
 
 #include <ns3/event-id.h>
 #include <ns3/nstime.h>
 #include <ns3/object.h>
+#include "ns3/packet.h"
 #include <ns3/random-variable-stream.h>
 #include <ns3/spectrum-channel.h>
 #include <ns3/spectrum-phy.h>
@@ -182,8 +180,8 @@ class BlePhy : public SpectrumPhy
     /**
      *
      */
-    bool StartTx(Ptr<Packet> packet);
-    void EndTx(Ptr<Packet> packet);
+    bool StartTx(Ptr<BleAirInterfacePacket> aip);
+    void EndTx(Ptr<BleAirInterfacePacket> aip);
     /**
      *
      */
@@ -197,7 +195,7 @@ class BlePhy : public SpectrumPhy
     void ChangeState(BlePhy::State state);
 
     // TX states
-    bool PrepareTX(Ptr<Packet> packet); // Startup transmitter
+    bool PrepareTX(Ptr<BlePhyChannelPdu> pdu); // Startup transmitter
 
     // RX states
     bool PrepareRX(); // Startup receiver and look for preamble

@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2018 KU Leuven
  *
@@ -16,10 +15,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author:  Brecht Reynders <brecht.reynders@esat.kuleuven.be>
- *          Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_HELPER_H
@@ -61,23 +57,20 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
   public:
     /**
      * \brief Generate constant traffic from dev
-     * \internal
-     *
      */
-
-    ApplicationContainer GenerateTraffic(Ptr<RandomVariableStream> var,
-                                         NodeContainer nodes,
-                                         int packet_size,
-                                         double start,
-                                         double duration,
-                                         double interval);
-    Ptr<Application> GenerateTraffic(Ptr<RandomVariableStream> var,
-                                     Ptr<Node> node,
-                                     int packet_size,
-                                     double start,
-                                     double duration,
-                                     double interval,
-                                     Ptr<Node> destination);
+    // ApplicationContainer GenerateTraffic(Ptr<RandomVariableStream> var,
+    //                                      NodeContainer nodes,
+    //                                      int packet_size,
+    //                                      double start,
+    //                                      double duration,
+    //                                      double interval);
+    // Ptr<Application> GenerateTraffic(Ptr<RandomVariableStream> var,
+    //                                  Ptr<Node> node,
+    //                                  int packet_size,
+    //                                  double start,
+    //                                  double duration,
+    //                                  double interval,
+    //                                  Ptr<Node> destination);
 
     ApplicationContainer GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
                                                   NodeContainer nodes,
@@ -96,19 +89,14 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
     /**
      * \brief Create a BLE helper in an empty state.
      */
-    BleHelper(void);
-
-    /**
-     * \brief BLE helper destructor
-     */
-    virtual ~BleHelper(void);
+    BleHelper();
+    ~BleHelper() override;
 
     /**
      * \brief Set the channel associated to this helper
      * \param channel the channel
      */
     void SetChannel(Ptr<SpectrumChannel> channel);
-
     /**
      * \brief Set the channel associated to this helper
      * \param channelName the channel name
@@ -141,7 +129,7 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
     /**
      * Helper to enable all Ble log components with one statement
      */
-    void EnableLogComponents(void);
+    void EnableLogComponents();
 
     /**
      * Assign a fixed random variable stream number to the random variables

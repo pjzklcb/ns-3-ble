@@ -140,7 +140,7 @@ BleLinkLayerTrailer::CRC24Calculate(uint8_t* data, int length)
         crc = crc ^ *data++;
         crc = (crc >> 8) ^ crc24table[crc & 0xff];
     }
-    m_crcVal = crc & 0x00ffffff;
+    return crc & 0x00ffffff;
 }
 
 void

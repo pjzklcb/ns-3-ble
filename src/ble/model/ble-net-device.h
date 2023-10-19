@@ -21,14 +21,21 @@
 #ifndef BLE_NET_DEVICE_H
 #define BLE_NET_DEVICE_H
 
+#include "constants.h"
+
 #include "ns3/event-id.h"
 #include "ns3/generic-phy.h"
-#include "ns3/mac48-address.h"
+#include "ns3/ble-access-address.h"
 #include "ns3/net-device.h"
 #include "ns3/nstime.h"
 #include "ns3/packet.h"
 #include "ns3/random-variable-stream.h"
 #include "ns3/traced-callback.h"
+#include <ns3/address.h>
+#include <ns3/backoff.h>
+#include <ns3/callback.h>
+#include <ns3/node.h>
+#include <ns3/ptr.h>
 
 #include <cstring>
 
@@ -37,6 +44,7 @@ namespace ns3
 
 template <typename Item>
 class DropTailQueue;
+
 class BlePhy;
 class SpectrumChannel;
 class Channel;
@@ -48,8 +56,6 @@ class BleLinkManager;
 class BleLinkController;
 class BleAirInterfacePacket;
 class BlePhyChannelPdu;
-class BleLinkLayerHeader;
-class BleLinkLayerTrailer;
 
 /**
  * \brief Hold together all BLE-related objects.
@@ -78,7 +84,7 @@ class BleNetDevice : public NetDevice
      *
      * \param queue the wanted queue structure
      */
-    virtual void SetQueue(Ptr<DropTailQueue<BleQueueDiscItem>> queue);
+    void SetQueue(Ptr<DropTailQueue<BleQueueDiscItem>> queue);
     /**
      * \param phy the PHY layer to use.
      */
@@ -185,7 +191,7 @@ class BleNetDevice : public NetDevice
 
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for packets to send
     Ptr<Node> m_node;                             //!< node of this netdevice
-    Mac48Address m_address;                       //!< address of this device
+    BleAccessAddress m_address;                       //!< address of this device
     Ipv4Address m_ip_address;                     //!< address of this device
 
     uint32_t m_ifIndex; //!< indexnumber of the interface

@@ -21,25 +21,30 @@
 #ifndef BLE_BB_MANAGER_H
 #define BLE_BB_MANAGER_H
 
-#include "ble-link-controller.h"
-#include "ble-link-layer-header.h"
 #include "ble-link-manager.h"
-#include "ble-net-device.h"
 #include "ble-phy.h"
 #include "ble-queue-disc-item.h"
 #include "constants.h"
 
 #include "ns3/ble-access-address.h"
 #include "ns3/callback.h"
-#include "ns3/drop-tail-queue.h"
 #include "ns3/generic-phy.h"
+#include "ns3/object.h"
 #include "ns3/packet.h"
+#include "ns3/pointer.h"
 #include "ns3/ptr.h"
 #include "ns3/simulator.h"
 #include "ns3/traced-callback.h"
 
 namespace ns3
 {
+
+template <typename Item>
+class DropTailQueue;
+
+class BleLinkController;
+class BleLink;
+class BleNetDevice;
 
 /**
  * \ingroup ble
@@ -65,8 +70,8 @@ class BleBBManager : public Object
     void SetPhy(Ptr<BlePhy> phy);
     Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
 
-    Ptr<Packet> GetCurrentPacket();
-    void SetCurrentPacket(Ptr<Packet> packet);
+    // Ptr<Packet> GetCurrentPacket();
+    // void SetCurrentPacket(Ptr<Packet> packet);
 
     // Add a link to the list of links that can be associated
     // to this device

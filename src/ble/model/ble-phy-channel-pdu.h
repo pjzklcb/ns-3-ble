@@ -29,28 +29,6 @@
 namespace ns3
 {
 
-class BleAirInterfacePacket;
-
-/**
- * Physical Channel PDU type
- */
-enum BlePhyChannelPduType
-{
-    ADVERTISING,
-    DATA,
-    ISOCHRONOUS
-};
-
-enum BleLLControlOpcode : uint8_t
-{
-    LL_CONNECTION_UPDATE_IND = 0x00,
-    LL_CHANNEL_MAP_IND,
-    LL_TERMINATE_IND,
-    LL_ENC_REQ,
-    LL_ENC_RSP
-    // TODO
-};
-
 /**
  * \ingroup ble
  *
@@ -129,7 +107,12 @@ class BlePhyChannelPdu : public SimpleRefCount<BlePhyChannelPdu>
      * \brief Print the item contents.
      * \param os output stream in which the data should be printed.
      */
-    virtual void Print(std::ostream& os) const;
+    void Print(std::ostream& os) const;
+    /**
+     * \brief Copy this instance.
+     * \return a Ptr to a copy of this instance.
+     */
+    Ptr<BlePhyChannelPdu> Copy() const;
 
   private:
     BleLinkLayerHeader m_header; //!< BLE LL header associated with the packet

@@ -21,6 +21,11 @@
 #include "ble-link-manager.h"
 
 #include "ns3/log.h"
+#include "ble-bb-manager.h"
+#include "ble-net-device.h"
+#include "ble-link-controller.h"
+#include "ble-link-layer-header.h"
+#include "ns3/multi-model-spectrum-channel.h"
 
 namespace ns3
 {
@@ -64,7 +69,7 @@ BleLinkManager::BleLinkManager()
     SetTransmitWindowSize(MilliSeconds(5));
     SetTransmitWindowOffset(MicroSeconds(2500));
 
-    Ptr<DropTailQueue<QueueItem>> buffer = Create<DropTailQueue<QueueItem>>();
+    Ptr<DropTailQueue<BleQueueDiscItem>> buffer = Create<DropTailQueue<BleQueueDiscItem>>();
     buffer->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
     this->m_queue = buffer;
 }
@@ -84,9 +89,9 @@ BleLinkManager::DoDispose()
         m_bbManager->Dispose();
         m_bbManager = nullptr;
     }
-    if (m_currentPacket)
+    if (m_currentPdu)
     {
-        m_currentPacket = nullptr;
+        m_currentPdu = nullptr;
     }
 }
 
@@ -319,7 +324,7 @@ BleLinkManager::SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
     {
         Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
         randT->SetAttribute("Max", DoubleValue(3200));
-        if (connInterval == 0)
+        if (!connInterval)
             connInterval = randT->GetInteger(6, 3200);
         txWindowOffset = randT->GetInteger(0, connInterval);
     }
@@ -595,17 +600,17 @@ BleLinkManager::SetBBManager(Ptr<BleBBManager> bbm)
     m_bbManager = bbm;
 }
 
-Ptr<Packet>
+Ptr<BlePhyChannelPdu>
 BleLinkManager::GetCurrentPacket()
 {
-    return m_currentPacket;
+    return m_currentPdu;
 }
 
 void
-BleLinkManager::SetCurrentPacket(Ptr<Packet> packet)
+BleLinkManager::SetCurrentPacket(Ptr<BlePhyChannelPdu> pdu)
 {
     NS_LOG_FUNCTION(this);
-    m_currentPacket = packet;
+    m_currentPdu = pdu;
 }
 
 void
@@ -789,10 +794,8 @@ BleLinkManager::SendNextPacket()
                     header.SetMD(!m_queue->IsEmpty());
                     SetMyLastMD(!m_queue->IsEmpty());
                 }
-                // header.SetLength(packet->GetSize());
-                header.SetLength(1);
-                packet->AddHeader(header);
-                SetCurrentPacket(packet);
+                header.SetLength(packet->GetSize());
+                SetCurrentPacket(Create<BlePhyChannelPdu>(packet, header));
                 m_onePacketSend = true;
             }
             else
@@ -817,8 +820,7 @@ BleLinkManager::SendNextPacket()
                     SetMyLastMD(0);
                     header.SetNESN(m_nextExpectedSequenceNumber);
                     header.SetSN(m_sequenceNumber);
-                    dummyPacket->AddHeader(header);
-                    SetCurrentPacket(dummyPacket);
+                    SetCurrentPacket(Create<BlePhyChannelPdu>(dummyPacket, header));
                     m_onePacketSend = true;
                 }
                 else
@@ -829,8 +831,6 @@ BleLinkManager::SendNextPacket()
 
         if (GetCurrentPacket())
         {
-            BleLinkLayerHeader header;
-            GetCurrentPacket()->PeekHeader(header);
             Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
                                    GetBBManager()->GetLinkController(),
                                    this);
@@ -850,7 +850,7 @@ BleLinkManager::SendNextPacket()
 }
 
 void
-BleLinkManager::HandleTXDone()
+BleLinkManager::HandleTxDone()
 {
     NS_LOG_FUNCTION(this);
     this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
@@ -885,7 +885,7 @@ BleLinkManager::StartTransmitWindow()
     // wait for packet from master to arrive
 
     NS_LOG_FUNCTION(this);
-    if (this->GetBBManager()->GetActiveLinkManager() == 0)
+    if (!GetBBManager()->GetActiveLinkManager())
     {
         this->GetBBManager()->SetActiveLinkManager(this);
 
@@ -989,7 +989,7 @@ BleLinkManager::EndTransmitWindow()
     // set phy in standby mode after current TX / RX event is done,
     // deactive activeLinkManager in BBM
     // schedule next tx window
-    if (this->GetBBManager()->GetActiveLinkManager() == 0)
+    if (!GetBBManager()->GetActiveLinkManager())
     {
         this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
     }
@@ -1053,7 +1053,7 @@ BleLinkManager::ManageChannelSelection()
     }
     else
     {
-        NS_ASSERT(m_usedChannels.size() != 0);
+        NS_ASSERT(m_usedChannels.size());
         uint8_t remappingIndex = m_unmappedChannelIndex % m_usedChannels.size();
         // Find corresponding channelIndex (m_dataChannelIndex)
         m_dataChannelIndex = m_usedChannels.at(remappingIndex);

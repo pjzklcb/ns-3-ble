@@ -23,6 +23,7 @@
  */
 #include "ble-helper.h"
 
+#include "ns3/ble-access-address.h"
 #include "ns3/applications-module.h"
 #include "ns3/ipv4-global-routing-helper.h"
 #include "ns3/names.h"
@@ -193,7 +194,6 @@ NetDeviceContainer
 BleHelper::Install(NodeContainer c)
 {
     NetDeviceContainer devices;
-    Mac16Address::Allocate();
     for (NodeContainer::Iterator i = c.Begin(); i != c.End(); i++)
     {
         Ptr<Node> nodeI = *i;
@@ -201,13 +201,13 @@ BleHelper::Install(NodeContainer c)
         devices.Add(anandi);
         Ptr<BlePhy> sfp = Create<BlePhy>();
         Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
-        if (m_spectrumModel == 0)
+        if (!m_spectrumModel)
             m_spectrumModel = sfp->GetRxSpectrumModel();
         else
             sfp->SetRxSpectrumModel(m_spectrumModel);
         anandi->SetPhy(sfp);
         anandi->SetLinkController(blc);
-        anandi->SetAddress(Mac16Address::Allocate());
+        anandi->SetAddress(BleAccessAddress::Allocate());
         blc->SetNetDevice(anandi);
         blc->SetAllChannels(m_allChannels);
         sfp->SetDevice(anandi);
@@ -215,10 +215,12 @@ BleHelper::Install(NodeContainer c)
         sfp->SetChannel(m_channel);
         sfp->SetAntenna(Create<IsotropicAntennaModel>());
         nodeI->AddDevice(anandi);
-        anandi->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, sfp));
+        // anandi->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, sfp));
         sfp->SetTransmissionEndCallback(MakeCallback(&BleNetDevice::NotifyTransmissionEnd, anandi));
+
+        // sfp->SetReceptionStartCallback(MakeCallback(&BleNetDevice::NotifyReceptionStart, anandi));
         sfp->SetReceptionEndCallback(MakeCallback(&BleLinkController::CheckReceivedAckPacket, blc));
-        sfp->SetReceptionStartCallback(MakeCallback(&BleNetDevice::NotifyReceptionStart, anandi));
+        
         blc->SetCheckedAckCallback(MakeCallback(&BleNetDevice::NotifyReceptionEndOk, anandi));
         blc->SetCheckedAckErrorCallback(
             MakeCallback(&BleNetDevice::NotifyReceptionEndError, anandi));
@@ -302,7 +304,7 @@ BleHelper::EnablePcapInternal(std::string prefix,
     // NetDevice type
     //
     Ptr<BleNetDevice> device = nd->GetObject<BleNetDevice>();
-    if (device == 0)
+    if (!device)
     {
         NS_LOG_INFO("BleHelper::EnablePcapInternal(): Device " << device
                                                                << " not of type ns3::BleNetDevice");
@@ -322,7 +324,7 @@ BleHelper::EnablePcapInternal(std::string prefix,
     }
 
     Ptr<PcapFileWrapper> file =
-        pcapHelper.CreateFile(filename, std::ios::out, PcapHelper::DLT_IEEE802_15_4);
+        pcapHelper.CreateFile(filename, std::ios::out, PcapHelper::DLT_BLUETOOTH_LE_LL);
 
     if (promiscuous == true)
     {
@@ -348,7 +350,7 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
     std::ostringstream oss;
 
     Ptr<BleNetDevice> device = nd->GetObject<BleNetDevice>();
-    if (device == 0)
+    if (!device)
     {
         NS_LOG_INFO("BleHelper::EnableAsciiInternal(): Device "
                     << device << " not of type ns3::BleNetDevice");
@@ -367,7 +369,7 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
     // since there will be one file per context and therefore the context would
     // be redundant.
     //
-    if (stream == 0)
+    if (!stream)
     {
         //
         // Set up an output stream object to deal with private ofstream copy
@@ -463,6 +465,58 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
                          MakeBoundCallback(&AsciiTraceHelper::DefaultDropSinkWithContext, stream));
 }
 
+// ApplicationContainer
+// BleHelper::GenerateTraffic(Ptr<RandomVariableStream> var,
+//                            NodeContainer nodes,
+//                            int packet_size,
+//                            double start,
+//                            double duration,
+//                            double interval)
+// {
+//     ApplicationContainer apps;
+//     for (NodeContainer::Iterator i = nodes.Begin(); i != nodes.End() - 1; i++)
+//     {
+//         Ptr<Node> destination = *(i + 1);
+//         apps.Add(GenerateTraffic(var, *i, packet_size, start, duration, interval, destination));
+//     }
+//     // Last node sends to first one
+//     bool fullLoop = false;
+//     if (fullLoop)
+//     {
+//         NodeContainer::Iterator i = nodes.Begin();
+//         NodeContainer::Iterator j = nodes.End();
+//         Ptr<Node> destination = *i;
+//         Ptr<Node> source = *(j - 1);
+//         apps.Add(GenerateTraffic(var, source, packet_size, start, duration, interval, destination));
+//     }
+//     apps.Start(Seconds(start));
+//     apps.Stop(Seconds(start + duration));
+//     return apps;
+// }
+
+// Ptr<Application>
+// BleHelper::GenerateTraffic(Ptr<RandomVariableStream> var,
+//                            Ptr<Node> node,
+//                            int packet_size,
+//                            double start,
+//                            double duration,
+//                            double interval,
+//                            Ptr<Node> destination)
+// {
+//     Ptr<BleApplication> app = CreateObject<BleApplication>();
+
+//     app->SetAttribute("InterPacketTime", TimeValue(Seconds(interval)));
+//     app->SetAttribute("TimeOffset", TimeValue(MicroSeconds(0)));
+//     app->SetAttribute("DataSize", UintegerValue(packet_size));
+//     app->SetAttribute("StartTime", TimeValue(Seconds(start + var->GetValue())));
+//     app->SetAttribute("StopTime", TimeValue(Seconds(start + duration)));
+//     Ptr<BleNetDevice> dest = DynamicCast<BleNetDevice>(destination->GetDevice(0));
+
+//     app->SetAttribute("Destination", Mac16AddressValue(dest->GetAddress16()));
+//     node->AddApplication(app);
+//     return app;
+// }
+
 ApplicationContainer
 BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
                                     NodeContainer nodes,
@@ -486,58 +540,6 @@ BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
     return apps;
 }
 
-ApplicationContainer
-BleHelper::GenerateTraffic(Ptr<RandomVariableStream> var,
-                           NodeContainer nodes,
-                           int packet_size,
-                           double start,
-                           double duration,
-                           double interval)
-{
-    ApplicationContainer apps;
-    for (NodeContainer::Iterator i = nodes.Begin(); i != nodes.End() - 1; i++)
-    {
-        Ptr<Node> destination = *(i + 1);
-        apps.Add(GenerateTraffic(var, *i, packet_size, start, duration, interval, destination));
-    }
-    // Last node sends to first one
-    bool fullLoop = false;
-    if (fullLoop)
-    {
-        NodeContainer::Iterator i = nodes.Begin();
-        NodeContainer::Iterator j = nodes.End();
-        Ptr<Node> destination = *i;
-        Ptr<Node> source = *(j - 1);
-        apps.Add(GenerateTraffic(var, source, packet_size, start, duration, interval, destination));
-    }
-    apps.Start(Seconds(start));
-    apps.Stop(Seconds(start + duration));
-    return apps;
-}
-
-Ptr<Application>
-BleHelper::GenerateTraffic(Ptr<RandomVariableStream> var,
-                           Ptr<Node> node,
-                           int packet_size,
-                           double start,
-                           double duration,
-                           double interval,
-                           Ptr<Node> destination)
-{
-    Ptr<BleApplication> app = CreateObject<BleApplication>();
-
-    app->SetAttribute("InterPacketTime", TimeValue(Seconds(interval)));
-    app->SetAttribute("TimeOffset", TimeValue(MicroSeconds(0)));
-    app->SetAttribute("DataSize", UintegerValue(packet_size));
-    app->SetAttribute("StartTime", TimeValue(Seconds(start + var->GetValue())));
-    app->SetAttribute("StopTime", TimeValue(Seconds(start + duration)));
-    Ptr<BleNetDevice> dest = DynamicCast<BleNetDevice>(destination->GetDevice(0));
-
-    app->SetAttribute("Destination", Mac16AddressValue(dest->GetAddress16()));
-    node->AddApplication(app);
-    return app;
-}
-
 Ptr<Application>
 BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
                                     Ptr<Node> node,
@@ -556,7 +558,7 @@ BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
     app->SetAttribute("StartTime", TimeValue(Seconds(start + var->GetValue())));
     app->SetAttribute("StopTime", TimeValue(Seconds(start + duration)));
 
-    app->SetAttribute("Destination", Mac16AddressValue(Mac16Address("FF:FF")));
+    app->SetAttribute("Destination", BleAccessAddressValue(BleAccessAddress::GetBroadcast()));
     node->AddApplication(app);
     return app;
 }

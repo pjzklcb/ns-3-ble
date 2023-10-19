@@ -22,7 +22,6 @@
 
 #include "ble-bb-manager.h"
 #include "ble-link-controller.h"
-#include "ble-link-layer-header.h"
 #include "ble-link-manager.h"
 
 #include "ns3/ble-phy.h"
@@ -31,7 +30,6 @@
 #include "ns3/channel.h"
 #include "ns3/drop-tail-queue.h"
 #include "ns3/enum.h"
-#include "ns3/generic-phy.h"
 #include "ns3/llc-snap-header.h"
 #include "ns3/log.h"
 #include "ns3/pointer.h"
@@ -135,7 +133,8 @@ BleNetDevice::GetTypeId(void)
 BleNetDevice::BleNetDevice()
 {
     NS_LOG_FUNCTION(this);
-    
+    m_node = nullptr;
+
     Ptr<BleNetDevice> nd_pointer = Ptr<BleNetDevice>(this);
 
     m_bbManager = CreateObject<BleBBManager>();
@@ -148,7 +147,7 @@ BleNetDevice::BleNetDevice()
     SetLinkController(CreateObject<BleLinkController>());
     GetLinkController()->SetNetDevice(nd_pointer);
 
-    Ptr<DropTailQueue<QueueItem>> packetQueue = Create<DropTailQueue<QueueItem>>();
+    Ptr<DropTailQueue<BleQueueDiscItem>> packetQueue = Create<DropTailQueue<BleQueueDiscItem>>();
     packetQueue->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
     SetQueue(packetQueue);
 
@@ -322,14 +321,14 @@ void
 BleNetDevice::SetAddress(Address address)
 {
     NS_LOG_FUNCTION(this << address);
-    m_address = Mac48Address::ConvertFrom(address);
+    m_address = BleAccessAddress::ConvertFrom(address);
 }
 
 Address
 BleNetDevice::GetAddress() const
 {
     NS_LOG_FUNCTION(this);
-    return m_address;
+    return m_address.ConvertTo();
 }
 
 bool
@@ -343,7 +342,7 @@ Address
 BleNetDevice::GetBroadcast() const
 {
     NS_LOG_FUNCTION(this);
-    return BleAccessAddress::GetBroadcast();
+    return BleAccessAddress::GetBroadcast().ConvertTo();
 }
 
 // Returns tur if this device supports multicast
@@ -457,7 +456,7 @@ bool
 BleNetDevice::Send(Ptr<Packet> packet, const Address& dest, uint16_t protocolNumber)
 {
     NS_LOG_FUNCTION(packet << dest << protocolNumber);
-    return this->SendFrom(packet, m_address, dest, protocolNumber);
+    return SendFrom(packet, m_address, dest, protocolNumber);
 }
 
 bool
@@ -475,7 +474,6 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
     // the transmission will be started by NotifyTransmissionEnd
     NS_LOG_LOGIC("Enqueueing new packet of length " << packet->GetSize());
     Simulator::ScheduleNow(&BleBBManager::TryAgain, this->GetBBManager());
-    NS_ASSERT(packet);
 
     Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, accessAddress);
     NS_LOG_INFO("Max size of queue = " << m_queue->GetMaxSize());
@@ -483,7 +481,7 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
     NS_LOG_INFO("Size of packet item = " << item->GetSize());
 
     bool sendOk = true;
-    if (m_queue->Enqueue(item) == false)
+    if (!m_queue->Enqueue(item))
     {
         NS_LOG_LOGIC("Enqueueing new packet failed");
         m_llTxDropTrace(packet);
@@ -528,66 +526,51 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
 {
     NS_LOG_FUNCTION(this << packet);
 
-    NS_ASSERT(packet != 0);
-    BleLinkLayerHeader header;
-    packet->PeekHeader(header);
-    NS_LOG_LOGIC("packet : Source --> " << header.GetSrcAddr() << " Dest --> "
-                                        << header.GetDestAddr() << "(here: " << m_address);
     m_phy->ChangeState(BlePhy::State::IDLE);
 
     PacketType packetType;
-    if (header.GetDestAddr() == this->GetBroadcast())
-    {
+    // if (header.GetDestAddr() == this->GetBroadcast())
+    // {
         packetType = PACKET_BROADCAST;
-    }
-    else if (header.GetDestAddr() == this->GetAddress16())
-    {
-        packetType = PACKET_HOST;
-    }
-    else
-    {
-        packetType = PACKET_OTHERHOST;
-    }
+    // }
+    // else if (header.GetDestAddr() == this->GetAddress16())
+    // {
+    //     packetType = PACKET_HOST;
+    // }
+    // else
+    // {
+    //     packetType = PACKET_OTHERHOST;
+    // }
 
     NS_LOG_LOGIC("packet type = " << packetType);
     Ptr<NetDevice> nd_pointer = Ptr<BleNetDevice>(this);
-    Ptr<Packet> packet_copy1 = packet->Copy();
-    short unsigned int protocol = header.GetProtocol();
-    const Address src_addr = Address(header.GetSrcAddr());
-    const Address dest_addr = Address(header.GetDestAddr());
-    NS_LOG_LOGIC("packet size = " << packet_copy1->GetSize());
+    Ptr<Packet> copy = packet->Copy();
+    NS_LOG_LOGIC("packet size = " << copy->GetSize());
     BleLinkLayerHeader rmheader;
-    packet_copy1->RemoveHeader(rmheader);
-    Ptr<const Packet> packet_copy = packet_copy1->Copy();
+    copy->RemoveHeader(rmheader);
 
-    if (packetType == PACKET_BROADCAST)
-    {
+    // if (packetType == PACKET_BROADCAST)
+    // {
         m_llRxBroadcastTrace(packet, this);
-        NS_ASSERT(packet_copy != 0);
-        m_rxCallback(nd_pointer, packet_copy, protocol, src_addr);
-    }
-    else if (packetType != PACKET_OTHERHOST)
-    {
-        NS_LOG_LOGIC("packet : Source --> " << header.GetSrcAddr() << " Dest --> "
-                                            << header.GetDestAddr() << "(here: " << m_address
-                                            << ") protocol: " << header.GetProtocol());
-        NS_ASSERT(src_addr.GetLength() > 0);
-        NS_ASSERT(dest_addr.GetLength() > 0);
-        NS_ASSERT(src_addr.GetLength() == 2);
-        NS_ASSERT(dest_addr.GetLength() == 2);
-        // NS_ASSERT(header.GetSrcAddr() == 0);
-        // NS_ASSERT(header.GetDestAddr() == 0);
-        NS_ASSERT(packet != 0);
-        m_llRxTrace(packet);
-        NS_ASSERT(packet_copy != 0);
-        m_rxCallback(nd_pointer, packet_copy, protocol, src_addr);
-        m_promiscRxCallback(nd_pointer, packet_copy, protocol, src_addr, dest_addr, packetType);
-        Simulator::ScheduleNow(&BleBBManager::TryAgain, this->GetBBManager());
-    }
-    else // Received packet is not for me
-    {
-        NS_LOG_INFO("Arrived packet was not for me");
-    }
+        NS_ASSERT(copy);
+        m_rxCallback(nd_pointer, copy, 0, GetBroadcast());
+    // }
+    // else if (packetType != PACKET_OTHERHOST)
+    // {
+    //     NS_LOG_LOGIC("packet : Source --> " << header.GetSrcAddr() << " Dest --> "
+    //                                         << header.GetDestAddr() << "(here: " << m_address
+    //                                         << ") protocol: " << header.GetProtocol());
+    //     NS_ASSERT(packet != 0);
+    //     m_llRxTrace(packet);
+    //     NS_ASSERT(packet_copy != 0);
+    //     m_rxCallback(nd_pointer, packet_copy, protocol, src_addr);
+    //     m_promiscRxCallback(nd_pointer, packet_copy, protocol, src_addr, dest_addr, packetType);
+    //     Simulator::ScheduleNow(&BleBBManager::TryAgain, this->GetBBManager());
+    // }
+    // else // Received packet is not for me
+    // {
+    //     NS_LOG_INFO("Arrived packet was not for me");
+    // }
 }
 
 } // namespace ns3

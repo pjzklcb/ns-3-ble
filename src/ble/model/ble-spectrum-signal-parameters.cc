@@ -43,14 +43,14 @@ BleSpectrumSignalParameters::BleSpectrumSignalParameters(const BleSpectrumSignal
     : SpectrumSignalParameters(p)
 {
     NS_LOG_FUNCTION(this << &p);
-    packet = p.packet->Copy();
+    aip = p.aip->Copy();
     m_channel = p.m_channel;
 }
 
 BleSpectrumSignalParameters::~BleSpectrumSignalParameters(void)
 {
     NS_LOG_FUNCTION(this);
-    packet = 0;
+    aip = nullptr;
     if (txAntenna != 0)
         txAntenna = 0;
     if (txPhy != 0)

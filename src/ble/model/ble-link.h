@@ -76,7 +76,7 @@ class BleLink : public Object
     void SetChannel(Ptr<SpectrumChannel> c);
     Ptr<SpectrumChannel> GetChannel();
 
-    Ptr<BleBBManager> GetLinkedDevice(Mac16Address addr);
+    Ptr<BleBBManager> GetLinkedDevice(Address addr);
 
   private:
     LinkType currentLinkType;

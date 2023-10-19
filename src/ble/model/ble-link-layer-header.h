@@ -20,11 +20,30 @@
 #ifndef BLE_LINK_LAYER_HEADER_H
 #define BLE_LINK_LAYER_HEADER_H
 
-#include "ns3/ble-phy-channel-pdu.h"
-#include <ns3/header.h>
+#include "ns3/header.h"
 
 namespace ns3
 {
+
+/**
+ * Physical Channel PDU type
+ */
+enum BlePhyChannelPduType
+{
+    ADVERTISING,
+    DATA,
+    ISOCHRONOUS
+};
+
+enum BleLLControlOpcode : uint8_t
+{
+    LL_CONNECTION_UPDATE_IND = 0x00,
+    LL_CHANNEL_MAP_IND,
+    LL_TERMINATE_IND,
+    LL_ENC_REQ,
+    LL_ENC_RSP
+    // TODO
+};
 
 /**
  * Advertising Physical Channel PDU Type field

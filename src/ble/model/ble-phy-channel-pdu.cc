@@ -92,6 +92,12 @@ BlePhyChannelPdu::Print(std::ostream& os) const
     os << m_header << ", payloadSize=" << GetPacketSize() << ", packet=" << GetPacket();
 }
 
+Ptr<BlePhyChannelPdu>
+BlePhyChannelPdu::Copy() const
+{
+    return Ptr<BlePhyChannelPdu>(new BlePhyChannelPdu(*this), false);
+}
+
 std::ostream&
 operator<<(std::ostream& os, const BlePhyChannelPdu& item)
 {

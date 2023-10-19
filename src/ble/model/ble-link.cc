@@ -97,16 +97,16 @@ BleLink::GetChannel()
 void
 BleLink::AddSlave(Ptr<BleBBManager> bleBBManager)
 {
-    NS_ASSERT(bleBBManager != 0);
+    NS_ASSERT(bleBBManager);
     m_slaves.push_back(bleBBManager);
 }
 
 void
 BleLink::SetMaster(Ptr<BleBBManager> bleBBManager)
 {
-    NS_ASSERT(bleBBManager != 0);
+    NS_ASSERT(bleBBManager);
     // If there already is a master, make that master a slave
-    if (m_master != 0)
+    if (m_master)
     {
         this->AddSlave(m_master);
     }
@@ -133,13 +133,13 @@ BleLink::GetLinkedDevices()
 }
 
 Ptr<BleBBManager>
-BleLink::GetLinkedDevice(Mac16Address addr)
+BleLink::GetLinkedDevice(Address addr)
 {
     NS_LOG_FUNCTION(this);
     for (Ptr<BleBBManager> v : GetLinkedDevices())
     {
         Ptr<BleNetDevice> nd = v->GetNetDevice();
-        Mac16Address ndAddress = nd->GetAddress16();
+        Address ndAddress = nd->GetAddress();
         if (ndAddress == addr)
         {
             return v;

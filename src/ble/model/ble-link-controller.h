@@ -21,7 +21,8 @@
 #ifndef BLE_LINK_CONTROLLER_H
 #define BLE_LINK_CONTROLLER_H
 
-// Includes
+#include "ble-phy-channel-pdu.h"
+
 #include <ns3/callback.h>
 #include <ns3/constants.h>
 #include <ns3/generic-phy.h>
@@ -63,8 +64,8 @@ class BleLinkController : public Object
     void SetBBManager(Ptr<BleBBManager> bbManager);
     Ptr<BleBBManager> GetBBManager();
 
-    Ptr<Packet> GetCurrentPacket();
-    void SetCurrentPacket(Ptr<Packet> packet);
+    Ptr<BlePhyChannelPdu> GetCurrentPdu();
+    void SetCurrentPacket(Ptr<BlePhyChannelPdu> packet);
     uint8_t GetRetransmissionCount();
     void SetRetransmissionCount(uint8_t count);
 
@@ -91,7 +92,7 @@ class BleLinkController : public Object
   private:
     Ptr<BleNetDevice> m_netDevice; // Associated netdevice
 
-    Ptr<Packet> m_currentPkt; //!< packet that is current being transmitted
+    Ptr<BlePhyChannelPdu> m_currentPkt; //!< packet that is current being transmitted
 
     uint8_t retransmissionCount; //!< number of retransmissions of current packet
     Time startTimePacket;        //!< time that device tried to send a
@@ -100,14 +101,14 @@ class BleLinkController : public Object
     Callback<void, Ptr<Packet>> m_ackChecked;
     Callback<void, Ptr<Packet>> m_ackCheckedError;
     // Traceback functions:
-    TracedCallback<Ptr<const Packet>> m_llTxTrace;
+    TracedCallback<Ptr<const BlePhyChannelPdu>> m_llTxTrace;
 
     // List of callbacks to fire if the link changes state (up or down).
     GenericPhyTxStartCallback m_phyMacTxStartCallback;
 
     // Functions:
 
-    bool StartTransmission(Ptr<Packet> packet, bool ackPacket);
+    bool StartTransmission(Ptr<BlePhyChannelPdu> pdu, bool ackPacket);
 
     std::vector<Ptr<SpectrumChannel>> m_allChannels;
 };

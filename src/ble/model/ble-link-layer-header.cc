@@ -166,12 +166,6 @@ BleLinkLayerHeader::GetSN() const
     return m_sn;
 }
 
-bool
-BleLinkLayerHeader::GetMD() const
-{
-    return m_md;
-}
-
 void
 BleLinkLayerHeader::SetLength(uint8_t length)
 {

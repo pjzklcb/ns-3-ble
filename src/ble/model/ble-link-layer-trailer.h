@@ -23,6 +23,7 @@
 // Includes
 #include "ns3/ble-access-address.h"
 #include "ns3/trailer.h"
+#include "ns3/packet.h"
 
 #include <string>
 

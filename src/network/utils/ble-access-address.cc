@@ -70,9 +70,8 @@ Ptr<UniformRandomVariable> BleAccessAddress::m_random = CreateObject<UniformRand
 BleAccessAddress::BleAccessAddress()
 {
     NS_LOG_FUNCTION(this);
-    m_random->SetAttribute("Min", UintegerValue(0));
-    m_random->SetAttribute("Max", UintegerValue(4294967295)); // 2^32-1
-    std::memset(m_address, m_random->GetInteger(), 4);
+    // m_random->SetAttribute("Max", UintegerValue(4294967295)); // 2^32-1
+    std::memset(m_address, uint32_t(m_random->GetValue()*4294967295), 4);
 }
 
 BleAccessAddress::BleAccessAddress(const char* str)

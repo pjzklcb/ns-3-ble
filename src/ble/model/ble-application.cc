@@ -78,8 +78,9 @@ BleApplication::GetTypeId(void)
 }
 
 BleApplication::BleApplication()
-    : m_socket(nullptr),
-      m_senseEvent(EventId())
+    : m_senseEvent(EventId()),
+      m_socket(nullptr)
+      
 {
     NS_LOG_FUNCTION(this);
 }
@@ -153,7 +154,7 @@ BleApplication::HandleBle(Ptr<Socket> socket)
         PacketSocketAddress destination;
         destination.SetProtocol(0);
         destination.SetSingleDevice(false);
-        destination.SetPhysicalAddress(header.GetDestAddr());
+        // destination.SetPhysicalAddress(header.GetDestAddr());
     }
 }
 

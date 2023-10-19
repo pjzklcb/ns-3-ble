@@ -249,23 +249,23 @@ BlePhy::SetReceptionEndCallback(Callback<void, Ptr<Packet>, bool> callback)
 }
 
 bool
-BlePhy::StartTx(Ptr<Packet> packet)
+BlePhy::StartTx(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
     if (this->GetState() == BlePhy::State::TX)
     {
         this->ChangeState(BlePhy::State::TX_BUSY);
         Ptr<BleSpectrumSignalParameters> txParams = Create<BleSpectrumSignalParameters>();
-        txParams->duration = Seconds((packet->GetSize() - 1) * 8 / m_bitrate);
-        txParams->packet = packet;
+        txParams->duration = Seconds((aip->GetSize() - 1) * 8 / m_bitrate);
+        txParams->aip = aip;
         txParams->txPhy = GetObject<SpectrumPhy>();
         SetTxPowerSpectralDensity(m_channelIndex, m_power);
         txParams->psd = m_txPsd;
         txParams->txAntenna = m_antenna;
         txParams->SetChannel(m_channelIndex);
-        NS_ASSERT(m_channel != 0);
+        NS_ASSERT(m_channel);
         m_channel->StartTx(txParams);
-        Simulator::Schedule(txParams->duration, &BlePhy::EndTx, this, packet->Copy());
+        Simulator::Schedule(txParams->duration, &BlePhy::EndTx, this, aip->Copy());
         NS_LOG_INFO("EndTx event scheduled in: " << txParams->duration);
         return true;
     }
@@ -273,15 +273,15 @@ BlePhy::StartTx(Ptr<Packet> packet)
 }
 
 void
-BlePhy::EndTx(Ptr<Packet> packet)
+BlePhy::EndTx(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
     this->ChangeState(BlePhy::State::IDLE);
 
-    NS_ASSERT(this->GetBBManager()->GetActiveLinkManager() != 0);
-    this->GetBBManager()->GetActiveLinkManager()->HandleTXDone();
+    NS_ASSERT(this->GetBBManager()->GetActiveLinkManager());
+    this->GetBBManager()->GetActiveLinkManager()->HandleTxDone();
     NS_LOG_INFO("Packet transmission done");
-    m_transmissionEnd(packet);
+    m_transmissionEnd(aip->GetBlePhyChannelPdu()->GetProtocolDataUnit());
 }
 
 void
@@ -301,7 +301,7 @@ BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
         Simulator::Schedule(params->duration, &BlePhy::EndNoise, this, params->psd);
         *m_receivingPower += *params->psd;
         // m_ReceptionStart();
-        if (sfParams != 0)
+        if (sfParams)
         {
             uint8_t channel = sfParams->GetChannel();
             // Choose highest SNR if multiple
@@ -393,12 +393,12 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
     if (params->GetBer() < 1)
     {
         // no packet error
-        m_ReceptionEnd(params->packet, false);
+        m_ReceptionEnd(params->aip->GetBlePhyChannelPdu()->GetProtocolDataUnit(), false);
     }
     else
     {
         // packet error
-        m_ReceptionEnd(params->packet, true);
+        m_ReceptionEnd(params->aip->GetBlePhyChannelPdu()->GetProtocolDataUnit(), true);
     }
     this->ChangeState(BlePhy::State::IDLE);
 }
@@ -463,7 +463,7 @@ BlePhy::SetChannelIndex(uint8_t channelIndex)
 }
 
 bool
-BlePhy::PrepareTX(Ptr<Packet> packet)
+BlePhy::PrepareTX(Ptr<BlePhyChannelPdu> pdu)
 {
     NS_LOG_FUNCTION(this);
 
@@ -473,7 +473,9 @@ BlePhy::PrepareTX(Ptr<Packet> packet)
         this->ChangeState(TX);
         SetReceiverMode(false);
         // Schedule TX on event
-        Simulator::Schedule(MicroSeconds(TX_PREP_TIME), &BlePhy::StartTx, this, packet);
+        Ptr<BleAirInterfacePacket> aip =
+            Create<BleAirInterfacePacket>(pdu, BleAccessAddress::GetBroadcast(), LE_1M_PHY);
+        Simulator::Schedule(MicroSeconds(TX_PREP_TIME), &BlePhy::StartTx, this, aip);
         // Manage battery?
         return true;
     }
