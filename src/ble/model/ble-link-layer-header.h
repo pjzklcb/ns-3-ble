@@ -21,6 +21,7 @@
 #define BLE_LINK_LAYER_HEADER_H
 
 #include "ns3/header.h"
+#include "ns3/ble-access-address.h"
 
 namespace ns3
 {
@@ -243,6 +244,39 @@ class BleLinkLayerHeader : public Header
     uint8_t m_dataRfu;     //!< 2 bits reserved for future use
 
     uint8_t m_length; //!< Length of the payload
+};
+
+/**
+ * \ingroup ble
+ *
+ * Make BLE Access Address a header to add.
+ */
+class BleLLPacketHeader : public Header
+{
+  public:
+    BleLLPacketHeader();
+    BleLLPacketHeader(BleAccessAddress address);
+    ~BleLLPacketHeader() override;
+
+    static TypeId GetTypeId();
+
+    TypeId GetInstanceTypeId() const override;
+    void Print(std::ostream& os) const override;
+    uint32_t GetSerializedSize() const override;
+    void Serialize(Buffer::Iterator start) const override;
+    uint32_t Deserialize(Buffer::Iterator start) override;
+
+    /**
+     * Set the Access Address
+     */
+    void SetAccessAddress(BleAccessAddress address);
+    /**
+     * Return the Access Address
+     */
+    BleAccessAddress GetAccessAddress() const;
+    
+    private:
+    BleAccessAddress m_address; //!< Access Address
 };
 
 }; // namespace ns3

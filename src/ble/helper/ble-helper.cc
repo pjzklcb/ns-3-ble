@@ -333,7 +333,7 @@ BleHelper::EnablePcapInternal(std::string prefix,
     }
     else
     {
-        device->TraceConnectWithoutContext("Sniffer", MakeBoundCallback(&PcapSniffBle, file));
+        device->TraceConnectWithoutContext("MonitorSnifferRx", MakeBoundCallback(&PcapSniffBle, file));
     }
 }
 

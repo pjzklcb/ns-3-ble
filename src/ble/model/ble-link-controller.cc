@@ -271,12 +271,14 @@ void
 BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError)
 {
     NS_LOG_FUNCTION(this);
-    if (this->GetBBManager()->GetActiveLinkManager())
+    if (GetBBManager()->GetActiveLinkManager())
     {
         if (receptionError) // Error during packet reception,
         {
             // Ignore broadcast for error callback
-            if (/*accessAddress != BleAccessAddress::GetBroadcast()*/ false ||
+            BleLLPacketHeader pHeader;
+            packet->PeekHeader(pHeader);
+            if (pHeader.GetAccessAddress() != BleAccessAddress::GetBroadcast() ||
                 this->GetBBManager()->GetActiveLinkManager()->GetState() ==
                     BleLinkManager::State::SCANNER)
             {
@@ -289,19 +291,17 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
         }
         else
         {
-            BleLinkLayerHeader header;
-            Ptr<BleLinkManager> lm = this->GetBBManager()->GetActiveLinkManager();
-            NS_ASSERT(lm);
-            packet->PeekHeader(header);
-            NS_LOG_DEBUG("Header received. AdvPduType = "
-                         << int(header.GetPduType()) << " ChSel = " << header.GetChSel()
-                         << " TxAdd = " << header.GetTxAdd() << " RxAdd = " << header.GetRxAdd());
+            // BleLinkLayerHeader header;
+            Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
+            // NS_ASSERT(lm);
+            // packet->PeekHeader(header);
+
             // if (bmh.GetDestAddr() == this->GetNetDevice()->GetAddress16() ||
             //     bmh.GetDestAddr() == Mac16Address("FF:FF"))
             // {
             if (lm->GetState() == BleLinkManager::State::SCANNER)
             {
-                NS_LOG_INFO("Received an ADVERTISING packet, length = " << int(header.GetLength()));
+                // NS_LOG_INFO("Received an ADVERTISING packet, length = " << int(header.GetLength()));
                 m_ackChecked(packet);
             }
             // else

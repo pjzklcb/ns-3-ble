@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2012 The Boeing Company
  *
@@ -16,10 +15,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Gary Pei <guangyu.pei@boeing.com>
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 #include "ble-spectrum-signal-parameters.h"
 
@@ -34,7 +30,7 @@ namespace ns3
 
 NS_LOG_COMPONENT_DEFINE("BleSpectrumSignalParameters");
 
-BleSpectrumSignalParameters::BleSpectrumSignalParameters(void)
+BleSpectrumSignalParameters::BleSpectrumSignalParameters()
 {
     NS_LOG_FUNCTION(this);
 }
@@ -47,20 +43,20 @@ BleSpectrumSignalParameters::BleSpectrumSignalParameters(const BleSpectrumSignal
     m_channel = p.m_channel;
 }
 
-BleSpectrumSignalParameters::~BleSpectrumSignalParameters(void)
+BleSpectrumSignalParameters::~BleSpectrumSignalParameters()
 {
     NS_LOG_FUNCTION(this);
     aip = nullptr;
-    if (txAntenna != 0)
-        txAntenna = 0;
-    if (txPhy != 0)
-        txPhy = 0;
-    if (psd != 0)
-        psd = 0;
+    if (txAntenna)
+        txAntenna = nullptr;
+    if (txPhy)
+        txPhy = nullptr;
+    if (psd)
+        psd = nullptr;
 }
 
 Ptr<SpectrumSignalParameters>
-BleSpectrumSignalParameters::Copy(void)
+BleSpectrumSignalParameters::Copy() const
 {
     NS_LOG_FUNCTION(this);
     return Create<BleSpectrumSignalParameters>(*this);
@@ -85,7 +81,7 @@ BleSpectrumSignalParameters::SetBer(double ber)
 }
 
 double
-BleSpectrumSignalParameters::GetBer(void)
+BleSpectrumSignalParameters::GetBer()
 {
     return m_ber;
 }
@@ -97,7 +93,7 @@ BleSpectrumSignalParameters::SetEvent(EventId event)
 }
 
 EventId
-BleSpectrumSignalParameters::GetEvent(void)
+BleSpectrumSignalParameters::GetEvent()
 {
     return m_event;
 }

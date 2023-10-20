@@ -29,16 +29,16 @@ namespace ns3
 NS_LOG_COMPONENT_DEFINE("BleAirInterfacePacket");
 
 BleAirInterfacePacket::BleAirInterfacePacket(Ptr<const BlePhyChannelPdu> pdu,
-                                             const BleAccessAddress& accessAddress,
+                                             const BleLLPacketHeader& pHeader,
                                              const BlePhyType& phy)
-    : m_accessAddress(accessAddress),
+    : m_pHeader(pHeader),
       m_phy(phy)
 {
-    NS_LOG_FUNCTION(this << *pdu << accessAddress << phy);
+    NS_LOG_FUNCTION(this << *pdu << pHeader << phy);
 
-    m_preamble = m_accessAddress.GetLsb() ? PREAMBLE_LE_1M_1 : PREAMBLE_LE_1M_0;
+    m_preamble = pHeader.GetAccessAddress().GetLsb() ? PREAMBLE_LE_1M_1 : PREAMBLE_LE_1M_0;
     m_pdu = pdu;
-    m_crc.SetCrc24(m_pdu->GetProtocolDataUnit());
+    m_crc.SetCrc24(pdu->GetProtocolDataUnit());
 }
 
 BleAirInterfacePacket::~BleAirInterfacePacket()
@@ -52,7 +52,7 @@ BleAirInterfacePacket::~BleAirInterfacePacket()
 BleAccessAddress
 BleAirInterfacePacket::GetBleAccessAddress() const
 {
-    return m_accessAddress;
+    return m_pHeader.GetAccessAddress();
 }
 
 Ptr<const BlePhyChannelPdu>
@@ -91,6 +91,15 @@ BleAirInterfacePacket::GetPacketSize() const
     return GetBlePhyChannelPdu()->GetSize();
 }
 
+Ptr<Packet>
+BleAirInterfacePacket::GetProtocolDataUnit() const
+{
+    Ptr<Packet> pdu = GetBlePhyChannelPdu()->GetProtocolDataUnit()->Copy();
+    pdu->AddHeader(m_pHeader);
+    pdu->AddTrailer(m_crc);
+    return pdu;
+}
+
 uint32_t
 BleAirInterfacePacket::GetSize() const
 {
@@ -100,8 +109,7 @@ BleAirInterfacePacket::GetSize() const
 void
 BleAirInterfacePacket::Print(std::ostream& os) const
 {
-    os << "[ preamble=" << m_preamble << ", Access Address=" << m_accessAddress << ", phy=" << m_phy
-       << ", " << PrintPayload() << "]";
+    os << m_pHeader << ", " << PrintPayload() << "]";
 }
 
 std::string

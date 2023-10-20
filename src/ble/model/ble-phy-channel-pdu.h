@@ -91,7 +91,7 @@ class BlePhyChannelPdu : public SimpleRefCount<BlePhyChannelPdu>
      * \brief Get the LL Physical Channel PDU corresponding to this item
      *        (i.e. a copy of the packet stored in this item wrapped with LL
      *        header)
-     * \return the MAC protocol data unit corresponding to this item.
+     * \return the LL protocol data unit corresponding to this item.
      */
     Ptr<Packet> GetProtocolDataUnit() const;
 

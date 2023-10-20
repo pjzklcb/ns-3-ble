@@ -21,6 +21,7 @@
 #define BLE_AIR_INTERFACE_PACKET_H
 
 #include "ble-link-layer-trailer.h"
+#include "ble-link-layer-header.h"
 
 #include "ns3/ble-access-address.h"
 
@@ -53,7 +54,6 @@ enum BlePreamble
  *
  * TODO:
  * - Only LE 1M PHY is supported.
- * - CRC need to be added.
  */
 class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
 {
@@ -66,7 +66,7 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
      * \param phy the BLE PHY
      */
     BleAirInterfacePacket(Ptr<const BlePhyChannelPdu> pdu,
-                          const BleAccessAddress& accessAddress,
+                          const BleLLPacketHeader& pHeader,
                           const BlePhyType& phy);
     /**
      * Destructor for WifiPpdu.
@@ -123,6 +123,13 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
     uint32_t GetPacketSize() const;
 
     /**
+     * \brief Get the packet except the preamble part.
+     *
+     * \return the packet without preamble corresponding to this item.
+     */
+    Ptr<Packet> GetProtocolDataUnit() const;
+
+    /**
      * \brief Print the packet contents.
      * \param os output stream in which the data should be printed.
      */
@@ -147,7 +154,7 @@ class BleAirInterfacePacket : public SimpleRefCount<BleAirInterfacePacket>
     virtual std::string PrintPayload() const;
 
     BlePreamble m_preamble;            //!< the packet preamble
-    BleAccessAddress m_accessAddress;  //!< the Access Address of the packet
+    BleLLPacketHeader m_pHeader;       //!< the Access Address of the packet
     Ptr<const BlePhyChannelPdu> m_pdu; //!< the physical channel PDU contained in this packet
     BlePhyType m_phy;                  //!< the BLE PHY type
     BleLinkLayerTrailer m_crc;         //!< the 24-bit CRC trailer

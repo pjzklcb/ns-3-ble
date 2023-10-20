@@ -98,12 +98,10 @@ BleNetDevice::GetTypeId(void)
                             "This is a promiscuous trace,",
                             MakeTraceSourceAccessor(&BleNetDevice::m_llPromiscRxTrace),
                             "ns3::Packet::TracedCallback")
-            .AddTraceSource("MacRxBroadcast",
-                            "A broadcast packet has been received by this device, "
-                            "has been passed up from the physical layer "
-                            "and is being forwarded up the local protocol stack.  "
-                            "This is a non-promiscuous trace,",
-                            MakeTraceSourceAccessor(&BleNetDevice::m_llRxBroadcastTrace),
+            .AddTraceSource("MonitorSnifferRx",
+                            "Trace source simulating a wifi device in monitor mode "
+                            "sniffing all received frames",
+                            MakeTraceSourceAccessor(&BleNetDevice::m_llMonitorSniffRxTrace),
                             "ns3::Packet::TracedCallback")
             .AddTraceSource("MacRx",
                             "A packet has been received by this device, "
@@ -206,18 +204,18 @@ BleNetDevice::DoInitialize()
     {
         m_phy->Initialize();
     }
-    if (m_bbManager)
-    {
-        m_bbManager->Initialize();
-    }
-    if (m_linkManager)
-    {
-        m_linkManager->Initialize();
-    }
-    if (m_linkController)
-    {
-        m_linkController->Initialize();
-    }
+    // if (m_bbManager)
+    // {
+    //     m_bbManager->Initialize();
+    // }
+    // if (m_linkManager)
+    // {
+    //     m_linkManager->Initialize();
+    // }
+    // if (m_linkController)
+    // {
+    //     m_linkController->Initialize();
+    // }
     NetDevice::DoInitialize();
 }
 
@@ -546,14 +544,14 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
     Ptr<NetDevice> nd_pointer = Ptr<BleNetDevice>(this);
     Ptr<Packet> copy = packet->Copy();
     NS_LOG_LOGIC("packet size = " << copy->GetSize());
-    BleLinkLayerHeader rmheader;
-    copy->RemoveHeader(rmheader);
+    // BleLinkLayerHeader rmheader;
+    // copy->RemoveHeader(rmheader);
 
     // if (packetType == PACKET_BROADCAST)
     // {
-        m_llRxBroadcastTrace(packet, this);
-        NS_ASSERT(copy);
-        m_rxCallback(nd_pointer, copy, 0, GetBroadcast());
+        m_llMonitorSniffRxTrace(copy);
+        // NS_ASSERT(copy);
+        // m_rxCallback(nd_pointer, copy, 0, GetBroadcast());
     // }
     // else if (packetType != PACKET_OTHERHOST)
     // {

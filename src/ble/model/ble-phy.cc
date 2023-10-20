@@ -393,12 +393,12 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
     if (params->GetBer() < 1)
     {
         // no packet error
-        m_ReceptionEnd(params->aip->GetBlePhyChannelPdu()->GetProtocolDataUnit(), false);
+        m_ReceptionEnd(params->aip->GetProtocolDataUnit(), false);
     }
     else
     {
         // packet error
-        m_ReceptionEnd(params->aip->GetBlePhyChannelPdu()->GetProtocolDataUnit(), true);
+        m_ReceptionEnd(params->aip->GetProtocolDataUnit(), true);
     }
     this->ChangeState(BlePhy::State::IDLE);
 }
@@ -474,7 +474,7 @@ BlePhy::PrepareTX(Ptr<BlePhyChannelPdu> pdu)
         SetReceiverMode(false);
         // Schedule TX on event
         Ptr<BleAirInterfacePacket> aip =
-            Create<BleAirInterfacePacket>(pdu, BleAccessAddress::GetBroadcast(), LE_1M_PHY);
+            Create<BleAirInterfacePacket>(pdu, BleLLPacketHeader(BleAccessAddress::GetBroadcast()), LE_1M_PHY);
         Simulator::Schedule(MicroSeconds(TX_PREP_TIME), &BlePhy::StartTx, this, aip);
         // Manage battery?
         return true;

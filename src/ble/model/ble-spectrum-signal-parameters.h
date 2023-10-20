@@ -1,4 +1,3 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
  * Copyright (c) 2012 The Boeing Company
  *
@@ -16,10 +15,7 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  * Author: Gary Pei <guangyu.pei@boeing.com>
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_SPECTRUM_SIGNAL_PARAMETERS_H
@@ -41,12 +37,12 @@ namespace ns3
 struct BleSpectrumSignalParameters : public SpectrumSignalParameters
 {
     // inherited from SpectrumSignalParameters
-    virtual Ptr<SpectrumSignalParameters> Copy(void);
+    Ptr<SpectrumSignalParameters> Copy() const override;
     /**
      * default constructor
      */
-    BleSpectrumSignalParameters(void);
-    ~BleSpectrumSignalParameters(void);
+    BleSpectrumSignalParameters();
+    ~BleSpectrumSignalParameters();
     /**
      * copy constructor
      */
@@ -54,16 +50,19 @@ struct BleSpectrumSignalParameters : public SpectrumSignalParameters
     /**
      * The packet burst being transmitted with this signal
      */
+
+    void SetEvent(EventId event);
+    void SetChannel(uint8_t channel);
+    uint8_t GetChannel();
+    void SetBer(double ber);
+    double GetBer();
+    EventId GetEvent();
+
     Ptr<BleAirInterfacePacket> aip;
     uint8_t m_channel;
-    void SetChannel(uint8_t channel);
-    uint8_t GetChannel(void);
-    void SetBer(double ber);
-    double GetBer(void);
+    
     double m_ber;
     EventId m_event;
-    EventId GetEvent(void);
-    void SetEvent(EventId event);
 };
 
 } // namespace ns3

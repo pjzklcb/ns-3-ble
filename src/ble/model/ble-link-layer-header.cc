@@ -19,7 +19,8 @@
 
 #include "ble-link-layer-header.h"
 
-#include <ns3/log.h>
+#include "ns3/address-utils.h"
+#include "ns3/log.h"
 
 #include <list>
 #include <tuple>
@@ -181,11 +182,11 @@ BleLinkLayerHeader::GetLength() const
 void
 BleLinkLayerHeader::Print(std::ostream& os) const
 {
-    os << "PhyCh PDU Type = " << m_type << ", Length = " << m_length;
+    os << "PhyCh PDU Type = " << m_type << ", Length = " << int(m_length);
 }
 
 uint32_t
-BleLinkLayerHeader::GetSerializedSize(void) const
+BleLinkLayerHeader::GetSerializedSize() const
 {
     return 2;
 }
@@ -251,6 +252,78 @@ BleLinkLayerHeader::Deserialize(Buffer::Iterator start)
     m_length = i.ReadU8();
 
     return i.GetDistanceFrom(start);
+}
+
+/**
+ * BLE LL Packet Header
+ */
+
+NS_OBJECT_ENSURE_REGISTERED(BleLLPacketHeader);
+
+TypeId
+BleLLPacketHeader::GetTypeId()
+{
+    static TypeId tid = TypeId("ns3::BleLLPacketHeader")
+                            .SetParent<Header>()
+                            .SetGroupName("BLE")
+                            .AddConstructor<BleLLPacketHeader>();
+    return tid;
+}
+
+TypeId
+BleLLPacketHeader::GetInstanceTypeId() const
+{
+    return GetTypeId();
+}
+
+BleLLPacketHeader::BleLLPacketHeader()
+{
+}
+
+BleLLPacketHeader::BleLLPacketHeader(BleAccessAddress address)
+    : m_address(address)
+{
+}
+
+BleLLPacketHeader::~BleLLPacketHeader()
+{
+}
+
+void
+BleLLPacketHeader::SetAccessAddress(BleAccessAddress address)
+{
+    m_address = address;
+}
+
+BleAccessAddress
+BleLLPacketHeader::GetAccessAddress() const
+{
+    return m_address;
+}
+
+void
+BleLLPacketHeader::Print(std::ostream& os) const
+{
+    os << "Access Address= " << m_address;
+}
+
+uint32_t
+BleLLPacketHeader::GetSerializedSize() const
+{
+    return 4;
+}
+
+void
+BleLLPacketHeader::Serialize(Buffer::Iterator start) const
+{
+    WriteTo(start, m_address);
+}
+
+uint32_t
+BleLLPacketHeader::Deserialize(Buffer::Iterator start)
+{
+    ReadFrom(start, m_address);
+    return 4;
 }
 
 } // namespace ns3

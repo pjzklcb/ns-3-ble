@@ -208,7 +208,7 @@ class BleNetDevice : public NetDevice
     TracedCallback<Ptr<const Packet>> m_llTxDropTrace;
     TracedCallback<Ptr<const Packet>> m_llPromiscRxTrace;
     TracedCallback<Ptr<const Packet>> m_llRxTrace;
-    TracedCallback<Ptr<const Packet>, Ptr<const BleNetDevice>> m_llRxBroadcastTrace;
+    TracedCallback<Ptr<const Packet>> m_llMonitorSniffRxTrace;
     TracedCallback<Ptr<const Packet>> m_llRxErrorTrace;
     TracedCallback<Ptr<const BleNetDevice>> m_llTxWindowSkipped;
 

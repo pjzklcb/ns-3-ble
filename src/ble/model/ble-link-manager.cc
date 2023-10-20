@@ -79,20 +79,20 @@ BleLinkManager::DoDispose()
 {
     NS_LOG_FUNCTION(this);
     m_queue = nullptr;
-    if (m_associatedLink)
-    {
-        m_associatedLink->Dispose();
-        m_associatedLink = nullptr;
-    }
-    if (m_bbManager)
-    {
-        m_bbManager->Dispose();
-        m_bbManager = nullptr;
-    }
-    if (m_currentPdu)
-    {
-        m_currentPdu = nullptr;
-    }
+    // if (m_associatedLink)
+    // {
+    //     m_associatedLink->Dispose();
+    //     m_associatedLink = nullptr;
+    // }
+    // if (m_bbManager)
+    // {
+    //     m_bbManager->Dispose();
+    //     m_bbManager = nullptr;
+    // }
+    // if (m_currentPdu)
+    // {
+    //     m_currentPdu = nullptr;
+    // }
 }
 
 BleLinkManager::~BleLinkManager()
@@ -768,7 +768,6 @@ BleLinkManager::SendNextPacket()
         {
             if (!m_queue->IsEmpty())
             {
-                BleLinkLayerHeader header;
                 Ptr<BleQueueDiscItem> item = m_queue->Dequeue();
                 NS_LOG_DEBUG("New packet set as current packet. "
                              "This new packet is not a dummy / Keep Alive Packet. "
@@ -777,6 +776,7 @@ BleLinkManager::SendNextPacket()
                 Ptr<Packet> packet = item->GetPacket();
                 BleAccessAddress accessAddress = BleAccessAddress::ConvertFrom(item->GetAddress());
 
+                BleLinkLayerHeader header;
                 if (GetState() == ADVERTISER)
                 {
                     // If advertising, dest address needs to be broadcast address
