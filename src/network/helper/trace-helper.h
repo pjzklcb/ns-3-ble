@@ -61,7 +61,8 @@ class PcapHelper
         DLT_IEEE802_15_4 = 195,
         DLT_BLUETOOTH_LE_LL = 251,
         DLT_NETLINK = 253,
-        DLT_LORATAP = 270
+        DLT_LORATAP = 270,
+        DLT_NORDIC_BLE = 272
     };
 
     /**

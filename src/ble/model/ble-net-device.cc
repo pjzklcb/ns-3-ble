@@ -204,18 +204,14 @@ BleNetDevice::DoInitialize()
     {
         m_phy->Initialize();
     }
-    // if (m_bbManager)
-    // {
-    //     m_bbManager->Initialize();
-    // }
-    // if (m_linkManager)
-    // {
-    //     m_linkManager->Initialize();
-    // }
-    // if (m_linkController)
-    // {
-    //     m_linkController->Initialize();
-    // }
+    if (m_bbManager)
+    {
+        m_bbManager->Initialize();
+    }
+    if (m_linkController)
+    {
+        m_linkController->Initialize();
+    }
     NetDevice::DoInitialize();
 }
 

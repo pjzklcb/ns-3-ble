@@ -86,7 +86,10 @@ WriteTo(Buffer::Iterator& i, BleAccessAddress ad)
     NS_LOG_FUNCTION(&i << &ad);
     uint8_t mac[4];
     ad.CopyTo(mac);
-    i.Write(mac, 4);
+    i.Write(mac + 3, 1);
+    i.Write(mac + 2, 1);
+    i.Write(mac + 1, 1);
+    i.Write(mac, 1);
 }
 
 void
@@ -147,7 +150,10 @@ ReadFrom(Buffer::Iterator& i, BleAccessAddress& ad)
 {
     NS_LOG_FUNCTION(&i << &ad);
     uint8_t mac[4];
-    i.Read(mac, 4);
+    i.Read(mac + 3, 1);
+    i.Read(mac + 2, 1);
+    i.Read(mac + 1, 1);
+    i.Read(mac, 1);
     ad.CopyFrom(mac);
 }
 

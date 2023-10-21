@@ -60,26 +60,21 @@ void
 BleBBManager::DoDispose()
 {
     NS_LOG_FUNCTION_NOARGS();
-    // if (m_activeLinkManager)
-    // {
-    //     m_activeLinkManager->Dispose();
-    //     m_activeLinkManager = nullptr;
-    // }
-    // for (auto& lm : m_linkManagers)
-    // {
-    //     if (lm)
-    //     {
-    //         lm->Dispose();
-    //         lm = nullptr;
-    //     }
-    // }
-    // m_linkManagers.clear();
-    // if (m_netDevice)
-    // {
-    //     m_netDevice->Dispose();
-    //     m_netDevice = nullptr;
-    // }
-    // Object::DoDispose();
+    m_netDevice = nullptr;
+    if (m_activeLinkManager)
+    {
+        m_activeLinkManager->Dispose();
+        m_activeLinkManager = nullptr;
+    }
+    for (auto& lm : m_linkManagers)
+    {
+        if (lm)
+        {
+            lm->Dispose();
+            lm = nullptr;
+        }
+    }
+    m_linkManagers.clear();
 }
 
 BleBBManager::BleBBManager(Ptr<BleNetDevice> bleNetDevice)

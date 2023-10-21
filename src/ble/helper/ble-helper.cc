@@ -14,19 +14,16 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Authors:
- *	Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *	Brecht Reynders <brecht.reynders@esat.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Authors: Stijn Geysen <stijn.geysen@student.kuleuven.be>
+ * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 #include "ble-helper.h"
 
-#include "ns3/ble-access-address.h"
 #include "ns3/applications-module.h"
+#include "ns3/ble-access-address.h"
 #include "ns3/ipv4-global-routing-helper.h"
 #include "ns3/names.h"
+#include "ns3/nstime.h"
 #include <ns3/ble-module.h>
 #include <ns3/drop-tail-queue.h>
 #include <ns3/isotropic-antenna-model.h>
@@ -72,7 +69,7 @@ AsciiBleMacTransmitSinkWithoutContext(Ptr<OutputStreamWrapper> stream, Ptr<const
     *stream->GetStream() << "t " << Simulator::Now().GetSeconds() << " " << *p << std::endl;
 }
 
-BleHelper::BleHelper(void)
+BleHelper::BleHelper()
 {
     m_channel = CreateObject<MultiModelSpectrumChannel>();
 
@@ -87,7 +84,7 @@ BleHelper::BleHelper(void)
     ConstructAllChannels();
 }
 
-BleHelper::~BleHelper(void)
+BleHelper::~BleHelper()
 {
     m_channel->Dispose();
     m_channel = 0;
@@ -95,7 +92,7 @@ BleHelper::~BleHelper(void)
 }
 
 void
-BleHelper::EnableLogComponents(void)
+BleHelper::EnableLogComponents()
 {
     LogComponentEnableAll(LOG_PREFIX_TIME);
     LogComponentEnableAll(LOG_PREFIX_FUNC);
@@ -197,37 +194,39 @@ BleHelper::Install(NodeContainer c)
     for (NodeContainer::Iterator i = c.Begin(); i != c.End(); i++)
     {
         Ptr<Node> nodeI = *i;
-        Ptr<BleNetDevice> anandi = CreateObject<BleNetDevice>();
-        devices.Add(anandi);
-        Ptr<BlePhy> sfp = Create<BlePhy>();
+        Ptr<BleNetDevice> deviceI = CreateObject<BleNetDevice>();
+        devices.Add(deviceI);
+        Ptr<BlePhy> phy = Create<BlePhy>();
         Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
         if (!m_spectrumModel)
-            m_spectrumModel = sfp->GetRxSpectrumModel();
+            m_spectrumModel = phy->GetRxSpectrumModel();
         else
-            sfp->SetRxSpectrumModel(m_spectrumModel);
-        anandi->SetPhy(sfp);
-        anandi->SetLinkController(blc);
-        anandi->SetAddress(BleAccessAddress::Allocate());
-        blc->SetNetDevice(anandi);
+            phy->SetRxSpectrumModel(m_spectrumModel);
+        deviceI->SetPhy(phy);
+        deviceI->SetLinkController(blc);
+        deviceI->SetAddress(BleAccessAddress::Allocate());
+        blc->SetNetDevice(deviceI);
         blc->SetAllChannels(m_allChannels);
-        sfp->SetDevice(anandi);
-        sfp->SetMobility(nodeI->GetObject<MobilityModel>());
-        sfp->SetChannel(m_channel);
-        sfp->SetAntenna(Create<IsotropicAntennaModel>());
-        nodeI->AddDevice(anandi);
-        // anandi->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, sfp));
-        sfp->SetTransmissionEndCallback(MakeCallback(&BleNetDevice::NotifyTransmissionEnd, anandi));
+        phy->SetDevice(deviceI);
+        phy->SetMobility(nodeI->GetObject<MobilityModel>());
+        phy->SetChannel(m_channel);
+        phy->SetAntenna(Create<IsotropicAntennaModel>());
+        nodeI->AddDevice(deviceI);
+        // deviceI->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, phy));
+        phy->SetTransmissionEndCallback(
+            MakeCallback(&BleNetDevice::NotifyTransmissionEnd, deviceI));
 
-        // sfp->SetReceptionStartCallback(MakeCallback(&BleNetDevice::NotifyReceptionStart, anandi));
-        sfp->SetReceptionEndCallback(MakeCallback(&BleLinkController::CheckReceivedAckPacket, blc));
-        
-        blc->SetCheckedAckCallback(MakeCallback(&BleNetDevice::NotifyReceptionEndOk, anandi));
+        // phy->SetReceptionStartCallback(MakeCallback(&BleNetDevice::NotifyReceptionStart,
+        // deviceI));
+        phy->SetReceptionEndCallback(MakeCallback(&BleLinkController::CheckReceivedAckPacket, blc));
+
+        blc->SetCheckedAckCallback(MakeCallback(&BleNetDevice::NotifyReceptionEndOk, deviceI));
         blc->SetCheckedAckErrorCallback(
-            MakeCallback(&BleNetDevice::NotifyReceptionEndError, anandi));
+            MakeCallback(&BleNetDevice::NotifyReceptionEndError, deviceI));
         for (std::list<callbacktuple>::iterator it = m_callbacks.begin(); it != m_callbacks.end();
              it++)
         {
-            anandi->TraceConnectWithoutContext(std::get<0>(*it), std::get<1>(*it));
+            deviceI->TraceConnectWithoutContext(std::get<0>(*it), std::get<1>(*it));
         }
     }
     return devices;
@@ -240,7 +239,7 @@ BleHelper::AddCallbacks(std::string traceSource, CallbackBase callback)
 }
 
 Ptr<SpectrumChannel>
-BleHelper::GetChannel(void)
+BleHelper::GetChannel()
 {
     return m_channel;
 }
@@ -275,15 +274,56 @@ BleHelper::AssignStreams(NetDeviceContainer c, int64_t stream)
     return (currentStream - stream);
 }
 
-/**
- * @brief Write a packet in a PCAP file
- * @param file the output file
- * @param packet the packet
- */
-static void
-PcapSniffBle(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet)
+void
+BleHelper::PcapSniffBle(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet)
 {
-    file->Write(Simulator::Now(), packet);
+    uint32_t dlt = file->GetDataLinkType();
+    switch (dlt)
+    {
+    case PcapHelper::DLT_BLUETOOTH_LE_LL:
+        file->Write(Simulator::Now(), packet);
+        return;
+    case PcapHelper::DLT_NORDIC_BLE: {
+        Ptr<Packet> p = packet->Copy();
+        NordicBleHeader header;
+        GetNordicBleHeader(header, p, NordicBleHeader::EVENT_PACKET, 37, 70, MicroSeconds(40));
+        p->AddHeader(header);
+        file->Write(Simulator::Now(), p);
+        return;
+    }
+    default:
+        NS_ABORT_MSG("PcapSniffBle(): Unexpected data link type " << dlt);
+    }
+}
+
+void
+BleHelper::GetNordicBleHeader(NordicBleHeader& header,
+                              Ptr<Packet> packet,
+                              NordicBleHeader::PacketType packetType,
+                              uint8_t channelIndex,
+                              uint8_t rssi,
+                              Time deltaTime)
+{
+    header.SetPayloadLength(10 + packet->GetSize());
+    header.IncrementPacketCounter();
+    header.SetPacketType(packetType);
+
+    Ptr<Packet> copy = packet->Copy();
+    BleLLPacketHeader accessAddressHeader;
+    copy->RemoveHeader(accessAddressHeader);
+    BleLinkLayerTrailer crc24;
+    copy->PeekTrailer(crc24);
+    Ptr<Packet> pdu = copy->Copy();
+    pdu->RemoveTrailer(crc24);
+    if (crc24.CheckCrc24(pdu))
+    {
+        header.SetFlags(NordicBleHeader::CRC_OK);
+    }
+    
+    header.SetChannel(channelIndex);
+    header.SetRSSI(rssi);
+    header.IncrementEventCounter();
+    header.SetDeltaTime(deltaTime);
 }
 
 void
@@ -324,7 +364,7 @@ BleHelper::EnablePcapInternal(std::string prefix,
     }
 
     Ptr<PcapFileWrapper> file =
-        pcapHelper.CreateFile(filename, std::ios::out, PcapHelper::DLT_BLUETOOTH_LE_LL);
+        pcapHelper.CreateFile(filename, std::ios::out, PcapHelper::DLT_NORDIC_BLE);
 
     if (promiscuous == true)
     {
@@ -333,7 +373,8 @@ BleHelper::EnablePcapInternal(std::string prefix,
     }
     else
     {
-        device->TraceConnectWithoutContext("MonitorSnifferRx", MakeBoundCallback(&PcapSniffBle, file));
+        device->TraceConnectWithoutContext("MonitorSnifferRx",
+                                           MakeBoundCallback(&PcapSniffBle, file));
     }
 }
 
@@ -487,7 +528,8 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
 //         NodeContainer::Iterator j = nodes.End();
 //         Ptr<Node> destination = *i;
 //         Ptr<Node> source = *(j - 1);
-//         apps.Add(GenerateTraffic(var, source, packet_size, start, duration, interval, destination));
+//         apps.Add(GenerateTraffic(var, source, packet_size, start, duration, interval,
+//         destination));
 //     }
 //     apps.Start(Seconds(start));
 //     apps.Stop(Seconds(start + duration));

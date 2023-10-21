@@ -70,6 +70,7 @@ set(source_files
     utils/sll-header.cc
     utils/timestamp-tag.cc
     utils/ble-access-address.cc
+    utils/nordic-ble-header.cc
 )
 
 set(header_files
@@ -150,6 +151,7 @@ set(header_files
     utils/sll-header.h
     utils/timestamp-tag.h
     utils/ble-access-address.h
+    utils/nordic-ble-header.h
 )
 
 build_lib(

@@ -14,7 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author:  Brecht Reynders <brecht.reynders@esat.kuleuven.be>
+ * Author: Brecht Reynders <brecht.reynders@esat.kuleuven.be>
  * Modified by Pan Jinzhe <pjzklcb@gmail.com>
  */
 
@@ -23,6 +23,7 @@
 
 #include "ns3/attribute.h"
 #include "ns3/ble-module.h"
+#include "ns3/nordic-ble-header.h"
 #include "ns3/object-factory.h"
 #include <ns3/application-container.h>
 #include <ns3/ble-phy.h>
@@ -197,7 +198,33 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
                                    std::string n7 = "",
                                    const AttributeValue& v7 = EmptyAttributeValue());
 
+  protected:
+    /**
+     * Handle RX pcap.
+     *
+     * \param file the pcap file wrapper
+     * \param packet the packet
+     */
+    static void PcapSniffBle(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet);
+
   private:
+    /**
+     * Get the Nordic BLE header for a received packet.
+     *
+     * \param header the Nordic BLE header to be filled in
+     * \param packet the packet
+     * \param packetType the packet type
+     * \param channelIndex the index of the used channel
+     * \param rssi the received RSSI
+     * \param deltaTime the time between the end of last packet and the beginning of this packet
+     */
+    static void GetNordicBleHeader(NordicBleHeader& header,
+                                   Ptr<Packet> packet,
+                                   NordicBleHeader::PacketType packetType,
+                                   uint8_t channelIndex,
+                                   uint8_t rssi,
+                                   Time deltaTime);
+
     // Disable implicit constructors
     /**
      * \brief Copy constructor - defined and not implemented.

@@ -783,6 +783,7 @@ BleLinkManager::SendNextPacket()
                     NS_ASSERT(accessAddress == BleAccessAddress::GetBroadcast());
 
                     header = BleLinkLayerHeader(ADVERTISING);
+                    header.SetPduType(ADV_IND);
                 }
                 else
                 {
