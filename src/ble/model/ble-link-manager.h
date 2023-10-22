@@ -58,7 +58,9 @@ class BleNetDevice;
 class BleLinkManager : public Object
 {
   public:
-    // State variable
+    /**
+     * The state of the Link Layer
+     */
     enum State
     {
         STANDBY,
@@ -69,6 +71,9 @@ class BleLinkManager : public Object
         MASTER
     };
 
+    /**
+     * The role of this device in the corresponding link
+     */
     enum Role
     {
         SLAVE_ROLE,
@@ -77,204 +82,305 @@ class BleLinkManager : public Object
         CONNECTIONLESS_ROLE
     };
 
-    enum StateType
-    {
-        CONNECTIONLESS,
-        CONNECTED
-    };
-
     BleLinkManager();
     ~BleLinkManager();
 
     static TypeId GetTypeId();
 
+    /**
+     * Set the state of Link Layer
+     *
+     * \param state the state of the LL to be set
+     */
     void SetState(State state);
-    State GetState();
-
-    bool IsConnected();
-
+    /**
+     * Return the current state of Link Layer
+     *
+     * \return the current state of Link Layer
+     */
+    State GetState() const;
+    /**
+     * Transfer the Link Layer state machine to the next state
+     */
     void NextState();
 
-    // Setup a Link to a specific receiver with the role as
-    // expected role at the end of the setup process.
-
-    // nbConnectionInterval == 0 means random connectioninterval
+    /**
+     * Setup a Link to a specific receiver with the role as expected role at the end of the setup
+     * process. FYI, nbConnectionInterval == 0 means random connectioninterval
+     *
+     * \param myRole the expected role of the device
+     * \param otherLinkManager the link manager of the peer device
+     * \param scheduled whether the connection parameters are preset or not
+     * \param nbTxWindowOffset transmitWindowOffset
+     * \param nbConnectionInterval connInterval
+     */
     void SetupLink(Role myRole,
                    Ptr<BleLinkManager> otherLinkManager,
                    bool scheduled,
                    uint32_t nbTxWindowOffset,
                    uint32_t nbConnectionInterval);
-
+    /**
+     * Setup a Link to multiple receivers as a master role.
+     *
+     * \param otherLinkManager the link manager of the peer device
+     * \param scheduled whether the connection parameters are preset or not
+     * \param nbTxWindowOffset transmitWindowOffset
+     * \param nbConnectionInterval connInterval
+     * \param collAvoid collision avoidance offset
+     */
     void SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
                    bool scheduled,
                    uint32_t nbTxWindowOffset,
                    uint32_t nbConnectionInterval,
                    bool collAvoid);
-
-    Ptr<BleLink> GetAssociatedLink();
+    /**
+     * \return whether the link manager associated with a link or not
+     */
+    bool IsConnected() const;
+    /**
+     * Associate the link manager to a given link
+     *
+     * \param link the link to be associated
+     */
     void SetAssociatedLink(Ptr<BleLink> link);
+    /**
+     * Return the link that the link manager associated to
+     *
+     * \return the associated link
+     */
+    Ptr<BleLink> GetAssociatedLink() const;
 
-    Ptr<BleBBManager> GetBBManager();
+    /**
+     * Associate a baseband manager to the link manager
+     *
+     * \param bbm baseband manager to be associated
+     */
     void SetBBManager(Ptr<BleBBManager> bbm);
-
-    // Getters and setters for scheduling parameters
-    void SetConnInterval(Time connInterval);
-    void SetConnSlaveLatency(uint16_t connSlaveLatency);
-    void SetConnSupervisionTimeout(Time connSupervisionTimeout);
-    void SetConnEventCounter(uint16_t connEventCounter);
-    void SetTransmitWindowOffset(Time transmitWindowOffset);
-    void SetTransmitWindowSize(Time transmitWindowSize);
-    Time GetConnInterval();
-    uint16_t GetConnSlaveLatency();
-    Time GetConnSupervisionTimeout();
-    uint16_t GetConnEventCounter();
-    Time GetTransmitWindowOffset();
-    Time GetTransmitWindowSize();
-
-    /*
-     * Returns the last Time that the connection was established
-     * this equals the end of the last CONNECT_REQ PDU that was received.
+    /**
+     * Return the baseband manager of this device
+     *
+     * \return the associated baseband manager
      */
-    Time GetLastTimeConnectionEstablished();
-    void SetLastTimeConnectionEstablished(Time lasttime);
+    Ptr<BleBBManager> GetBBManager() const;
 
-    /*
-     * Returns the start of the previous transmit window.
-     */
-    Time GetLastTransmitWindowTime();
-    void SetLastTransmitWindowTime(Time lasttime);
-
-    // Returns the next time that the device can send
-    // a packet over the associated link
-    // Also, this time is set to be the beginning of
-    // the last transmit window and will be used for the
-    // calculation of the next transmit window.
-    Time GetNextTransmitWindowTime();
-
-    /*
-     * Returns true if 'thisTime' is inside the transmitWindow
-     * that was last calculated.
-     */
-    bool IsInsideLastTransmitWindow(Time thisTime);
-
-    /*
-     * Put packet in the queue / buffer, so it can be transmitted
+    /**
+     * Return the transmit queue.
+     *
+     * \return the queue stores the packets to be transmitted
      */
     Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
 
-    void SetCurrentPacket(Ptr<BlePhyChannelPdu> pdu);
-    Ptr<BlePhyChannelPdu> GetCurrentPacket();
+    /**
+     * Returns the last Time that the connection was established.
+     * This equals the end of the last CONNECT_IND PDU that was received.
+     *
+     * \return the last connection established time
+     */
+    Time GetLastTimeConnectionEstablished() const;
+    /**
+     * Record the last connection established time.
+     *
+     * \param lastTime the received time of the CONNECT_IND PDU
+     */
+    void SetLastTimeConnectionEstablished(Time lastTime);
 
-    void StartTransmitWindow();
-    void EndTransmitWindow();
-    void PrepareNextTransmitWindow();
+    /**
+     * Returns the start of the previous transmit window.
+     *
+     * \return the start time of the previous TxWindow
+     */
+    Time GetLastTxWindowTime() const;
+    /**
+     * Record the last TxWindow start time.
+     *
+     * \param lastTime the start time of the TxWindow
+     */
+    void SetLastTxWindowTime(Time lastTime);
+    /**
+     * Returns the next time that the device can send a packet over the associated link.
+     * Also, this time is set to be the beginning of the last TxWindow and will be used for
+     * the calculation of the next TxWindow.
+     */
+    Time GetNextTxWindowTime() const;
+    /**
+     * Check if the input time is within the TxWindow that was last calculated.
+     *
+     * \param thisTime the time to be checked
+     * \return true if 'thisTime' is inside the TxWindow
+     */
+    bool IsInsideLastTxWindow(Time thisTime);
+    /**
+     * Start the next TxWindow.
+     */
+    void StartTxWindow();
+    /**
+     * End the current TxWindow.
+     */
+    void EndTxWindow();
+    /**
+     * Prepare for the next TxWindow.
+     */
+    void PrepareNextTxWindow();
 
+    /**
+     * Collect the next pdu to be transmitted.
+     *
+     * \param pdu the next pdu to be transmitted
+     */
+    void SetCurrentPdu(Ptr<BlePhyChannelPdu> pdu);
+    /**
+     * Return the next pdu to be transmitted.
+     *
+     * \return the next transmitted pdu
+     */
+    Ptr<BlePhyChannelPdu> GetCurrentPdu() const;
+    /**
+     * Transmit the next pdu.
+     */
+    void SendNextPdu();
+
+    /**
+     *
+     */
     void HandleTxDone();
-    void SendNextPacket();
 
+    /**
+     * \param md the MD bit of the received PDU
+     */
     void SetPeerHasMoreData(bool md);
-    bool GetPeerHasMoreData();
+    /**
+     * \return the MD bit of the received PDU
+     */
+    bool GetPeerHasMoreData() const;
 
-    /*
-     * If true: SLAVE will answer so the connection is not lost
-     * if there is no data to send.
+    /**
+     * \param keepAliveActive if true: SLAVE will answer so the connection is not lost event if
+     * there is no data to send.
      */
     void SetKeepAliveActive(bool keepAliveActive);
 
-    /*
-     * Returns true if the device needs to send at least
-     * one packet in this TX window, even though it has
-     * no data in the queue
+    /**
+     * \return true if the device needs to send at least one packet in this TxWindow, even though it
+     * has no data in the queue
      */
     bool NeedToSendAtLeastOne();
 
-    // void SetPreviousNeedsAck(bool needsAck);
-    void SetMyLastMD(bool md); // The last md bit that I have send to peer.
-    bool GetMyLastMD();
+    /**
+     * \param md the last MD bit that this device send to peer.
+     */
+    void SetMyLastMD(bool md);
+    /**
+     * \return the last MD bit that this device send to peer.
+     */
+    bool GetMyLastMD() const;
 
-    // Returns true if TX new data
-    bool ManageSequenceNumberTX();
-    // Returns true if RX new data
-    bool ManageSequenceNumberRX();
+    /**
+     * \return true if TX new data
+     */
+    bool ManageSeqNumTx();
+    /**
+     * \return true if RX new data
+     */
+    bool ManageSeqNumRx();
 
+    /**
+     * \param sn the SN bit in the PDU to be transmitted
+     */
     void SetSN(bool sn);
+    /**
+     * \param nesn the NESN bit the PDU to be transmitted
+     */
     void SetNESN(bool nesn);
-
-    // Hop increment is used for channel selection algorithm,
-    // should be a random number
+    /**
+     * \param hopIncrement used for channel selection algorithm (should be a random number)
+     */
     void SetHopIncrement(uint8_t hopIncrement);
-
+    /**
+     * Channel Selection algorithm
+     */
     void ManageChannelSelection();
-
-    bool IsUsedChannel(uint8_t channelIndex);
+    /**
+     * Check if the input channel is in the channel map.
+     *
+     * \param channelIndex channel index to be checked
+     * \return true if is one of the used channels
+     */
+    bool IsUsedChannel(uint8_t channelIndex) const;
+    /**
+     * Set the used channels.
+     *
+     * \param usedChannels used channels from the channel map
+     */
     void SetUsedChannels(std::vector<uint8_t> usedChannels);
+    /**
+     * \return the used channels
+     */
+    uint8_t GetCurrentChannelIndex() const;
 
-    uint8_t GetCurrentChannelIndex();
-
+    /**
+     * \param cntr
+     */
     void SetAdvSleepCounter(uint16_t cntr);
-    void SetMaxAdvSleep(uint16_t max_counter);
+    /**
+     * \param maxCounter
+     */
+    void SetMaxAdvSleep(uint16_t maxCounter);
+    /**
+     * \param collAvoid
+     */
     void SetAdvCollisionAvoidance(bool collAvoid);
 
-    void DoDispose();
-    
+    void DoDispose() override;
+
   private:
-    // This is false as long as no transmit window has past
-    // sinds last connection establishment. This value is
-    // set to false by the SetLastTimeConnectionEstablished()
-    // function, set to true by SetLastTransmitWindowTime ()
-    bool m_firstTransmitWindowDone;
+    Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for PDUs to be transmitted on the link
+    Ptr<BleBBManager> m_bbManager;                //!< associated baseband manager
+    Ptr<BlePhyChannelPdu> m_currentPdu;           //!< the PDU to be transmitted next
+    bool m_currentIsDummy;                        //!< true if there is no data in the current PDU
 
-    EventId m_nextWindow;
-    EventId m_endOfCurrentWindow;
+    bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
+                              //!< establishment.
+                              //!< This value is set to false by SetLastTimeConnectionEstablished(),
+                              //!< and set to true by SetLastTxWindowTime()
 
-    State currentState;
-    Role expectedRole;
-    Ptr<BleLink> m_associatedLink;
-    //<! there is a link manager for each link,
-    // this is the link associated to this link manager
+    EventId m_nextWindow;                 //!< next TxWindow
+    EventId m_endOfCurrentWindow;         //!< end of current TxWindow
+    State m_currentState;                 //!< current LL state
+    Role m_expectedRole;                  //!< expected role of the device in the associated link
+    Ptr<BleLink> m_associatedLink;        //!< the associated link
+    Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
+    Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
 
-    Time m_lastTimeConnectionEstablished;
-    Time m_lastTransmitWindowTime;
+    uint16_t m_advSleepCounter; //!< Keeps track of the number of advertising events in which this
+                                //!< link manager cannot send a packet.
+                                //!< Only valid if broadcastCollisionAvoidance is enabled.
+    uint16_t m_advSleepMax; //!< max number of advertising events in which this link manager cannot
+                            //!< send a packet
+    bool m_broadcastCollisionAvoidance; //!<
 
     // Scheduling parameters
-    Time m_connInterval;
-    uint16_t m_connSlaveLatency;
-    // Max time between two received
-    // Data packet PDUs before connection is considered lost
-    Time m_connSupervisionTimeout;
-    uint16_t m_connEventCounter;
-    Time m_transmitWindowOffset;
-    Time m_transmitWindowSize;
+    Time m_connInterval;              //!< connection interval
+    uint16_t m_connPeripheralLatency; //!< number of subrated connection events that Peripheral is
+                                      //!< not required to listen.
+    Time m_connSupervisionTimeout; //!< Max time between two received Data PDUs before connection is
+                                   //!< considered lost
+    uint16_t m_connEventCounter;   //!< the counter for the connection events
+    Time m_txWindowOffset;         //!< transmit window offset
+    Time m_txWindowSize;           //!< transmit window size
 
-    // Packet buffer
-    Ptr<DropTailQueue<BleQueueDiscItem>> m_queue;
+    /// Local flow control parameters
+    bool m_nextExpectedSeqNum; //!< next expected sequence number in local
+    bool m_seqNum;             //!< sequence number in local
+    bool m_peerHasMoreData;    //!< MD bit of the received PDU
+    bool m_onePacketSend;      //!< true if there was one packet send inside this TxWindow
+    bool m_keepAliveActive;    //!<
+    bool m_lastMD;             //!< MD bit of the PDU transmitted last time
 
-    Ptr<BleBBManager> m_bbManager;
-    Ptr<BlePhyChannelPdu> m_currentPdu;
-    bool m_currentIsDummy;
-
-    bool m_nextExpectedSequenceNumber;
-    bool m_sequenceNumber;
-    bool m_peerHasMoreData;
-    bool m_onePacketSend;
-    // m_onePacketSend is true if there was one packet send inside this TX window
-    bool m_keepAliveActive;
-
-    bool m_lastMD;
-
-    uint16_t m_advSleepCounter;
-    // Keeps track of the number of advertising events in which
-    // this link manager cannot send a packet.
-    // Only valid if broadcastCollisionAvoidance is enabled.
-
-    uint16_t m_advSleepMax;
-    bool m_broadcastCollisionAvoidance;
-
-    uint8_t m_lastUnmappedChannelIndex;
-    uint8_t m_unmappedChannelIndex;
-    uint8_t m_hopIncrement;
-    uint8_t m_dataChannelIndex;
-    std::vector<uint8_t> m_usedChannels;
+    uint8_t m_lastUnmappedChannelIndex;  //!< unmapped channel index for previous connection event
+    uint8_t m_unmappedChannelIndex;      //!< unmapped channel index for current connection event
+    uint8_t m_hopIncrement;              //!< hop increment
+    uint8_t m_dataChannelIndex;          //!< data channel index for the connection event
+    std::vector<uint8_t> m_usedChannels; //!< used channels in the channel map
 };
 
 } // namespace ns3

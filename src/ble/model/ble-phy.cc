@@ -54,7 +54,7 @@ BlePhy::GetTypeId()
                           EnumValue(IDLE),
                           MakeEnumAccessor(&BlePhy::m_currentState),
                           MakeEnumChecker(IDLE,
-                                          "IDLE",
+                                          "PHY is currently IDLE",
                                           TX,
                                           "TX",
                                           TX_BUSY,

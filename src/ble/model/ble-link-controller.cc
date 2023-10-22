@@ -253,15 +253,15 @@ void
 BleLinkController::StartPacketTransmission(Ptr<BleLinkManager> lm)
 {
     NS_LOG_FUNCTION(this);
-    NS_ASSERT(lm->GetCurrentPacket());
+    NS_ASSERT(lm->GetCurrentPdu());
 
-    if (StartTransmission(lm->GetCurrentPacket()->Copy(), false))
+    if (StartTransmission(lm->GetCurrentPdu()->Copy(), false))
     {
-        m_llTxTrace(lm->GetCurrentPacket());
+        m_llTxTrace(lm->GetCurrentPdu());
     }
     else
     {
-        NS_LOG_FUNCTION(" Start transmission failed ");
+        NS_LOG_FUNCTION("Start transmission failed.");
     }
 }
 
@@ -311,7 +311,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
             //     // Acknowledgements and flow control:
             //     lm->SetNESN(bmh.GetNESN());
             //     lm->SetSN(bmh.GetSN());
-            //     bool receivedNew = lm->ManageSequenceNumberRX();
+            //     bool receivedNew = lm->ManageSeqNumRx();
             //     if (receivedNew)
             //     {
             //         lm->SetPeerHasMoreData(bmh.GetMD());

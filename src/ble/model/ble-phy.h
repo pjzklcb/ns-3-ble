@@ -81,21 +81,21 @@ class BlePhy : public SpectrumPhy
     /**
      * Set the associated NetDevice
      *
-     * \param d the NetDevice
+     * \param device the NetDevice
      */
-    void SetDevice(Ptr<NetDevice> d);
+    void SetDevice(Ptr<NetDevice> device);
     /**
      * Set the mobility model associated with this device.
      *
-     * \param m the mobility model
+     * \param mobility the mobility model
      */
-    void SetMobility(Ptr<MobilityModel> m);
+    void SetMobility(Ptr<MobilityModel> mobility);
     /**
      * Set the channel attached to this device.
      *
-     * \param c the channel
+     * \param channel the channel
      */
-    void SetChannel(Ptr<SpectrumChannel> c);
+    void SetChannel(Ptr<SpectrumChannel> channel);
 
     /**
      * Get the associated NetDevice

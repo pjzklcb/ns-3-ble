@@ -52,9 +52,9 @@ class BleLinkController : public Object
   public:
     BleLinkController();
     ~BleLinkController();
-    void DoDispose(void);
+    void DoDispose();
 
-    static TypeId GetTypeId(void);
+    static TypeId GetTypeId();
 
     // Setters and getters
     void SetNetDevice(Ptr<BleNetDevice> netDevice);

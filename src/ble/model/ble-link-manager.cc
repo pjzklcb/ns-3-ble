@@ -40,62 +40,45 @@ BleLinkManager::GetTypeId()
 {
     static TypeId tid = TypeId("ns3::BleLinkManager")
                             .SetParent<Object>()
-                            .AddConstructor<BleLinkManager>()
-                            .SetGroupName("Ble");
+                            .SetGroupName("Ble")
+                            .AddConstructor<BleLinkManager>();
     return tid;
 }
 
 BleLinkManager::BleLinkManager()
+    : m_firstTxWindowDone(false),
+      m_currentState(STANDBY),
+      m_expectedRole(STANDBY_ROLE),
+      m_advSleepCounter(0),
+      m_advSleepMax(10),
+      m_broadcastCollisionAvoidance(true),
+      m_nextExpectedSeqNum(false),
+      m_seqNum(false),
+      m_peerHasMoreData(false),
+      m_onePacketSend(false),
+      m_keepAliveActive(true),
+      m_lastUnmappedChannelIndex(0),
+      m_hopIncrement(1)
 {
     NS_LOG_FUNCTION(this);
-    currentState = STANDBY;
-    expectedRole = STANDBY_ROLE;
-    m_firstTransmitWindowDone = false;
-    m_nextExpectedSequenceNumber = false;
-    m_sequenceNumber = false;
-    m_peerHasMoreData = false;
-    m_onePacketSend = false;
-    m_lastUnmappedChannelIndex = 0;
-
-    m_broadcastCollisionAvoidance = true;
-    m_advSleepCounter = 0;
-    m_advSleepMax = 10;
-
-    SetHopIncrement(1);
-    SetKeepAliveActive(true);
-    // The numbers that will be defined now are just generic
-    //  You can change these numbers.
-    SetConnInterval(MicroSeconds(500000));
-    SetConnSupervisionTimeout(MilliSeconds(200));
-    SetConnSlaveLatency(0);
-    SetConnEventCounter(0);
-    SetTransmitWindowSize(MilliSeconds(5));
-    SetTransmitWindowOffset(MicroSeconds(2500));
 
     Ptr<DropTailQueue<BleQueueDiscItem>> buffer = Create<DropTailQueue<BleQueueDiscItem>>();
     buffer->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
-    this->m_queue = buffer;
+    m_queue = buffer;
 }
 
 void
 BleLinkManager::DoDispose()
 {
     NS_LOG_FUNCTION(this);
+
     m_queue = nullptr;
-    // if (m_associatedLink)
-    // {
-    //     m_associatedLink->Dispose();
-    //     m_associatedLink = nullptr;
-    // }
-    // if (m_bbManager)
-    // {
-    //     m_bbManager->Dispose();
-    //     m_bbManager = nullptr;
-    // }
-    // if (m_currentPdu)
-    // {
-    //     m_currentPdu = nullptr;
-    // }
+    m_currentPdu = nullptr;
+    if (m_associatedLink)
+    {
+        m_associatedLink->Dispose();
+        m_associatedLink = nullptr;
+    }
 }
 
 BleLinkManager::~BleLinkManager()
@@ -107,42 +90,33 @@ void
 BleLinkManager::SetState(BleLinkManager::State state)
 {
     NS_LOG_FUNCTION(this);
-    // Check if state is a valid state
-    // Set state
-    this->currentState = state;
+    m_currentState = state;
 }
 
 BleLinkManager::State
-BleLinkManager::GetState()
+BleLinkManager::GetState() const
 {
     NS_LOG_FUNCTION(this);
-    return this->currentState;
+    return m_currentState;
 }
 
 bool
-BleLinkManager::IsConnected()
+BleLinkManager::IsConnected() const
 {
     NS_LOG_FUNCTION(this);
-
-    if (currentState == SLAVE || currentState == MASTER)
-    {
-        return true;
-    }
-    else
-    {
-        return false;
-    }
+    return (GetState() == SLAVE || GetState() == MASTER);
 }
 
 void
 BleLinkManager::NextState()
 {
     NS_LOG_FUNCTION(this);
+
     BleLinkManager::State nextState = STANDBY;
-    switch (currentState)
+    switch (m_currentState)
     {
     case STANDBY: // Next state can be STANDBY, ADVERTISER or SCANNER
-        switch (expectedRole)
+        switch (m_expectedRole)
         {
         case SLAVE_ROLE:
             nextState = ADVERTISER;
@@ -156,7 +130,7 @@ BleLinkManager::NextState()
         }
         break;
     case ADVERTISER: // Next state can be STANDBY, ADVERTISER or SLAVE
-        switch (expectedRole)
+        switch (m_expectedRole)
         {
         case SLAVE_ROLE:
             nextState = SLAVE;
@@ -171,7 +145,7 @@ BleLinkManager::NextState()
         break;
 
     case SCANNER: // Next state can be STANDBY, INITIATOR or SCANNER
-        switch (expectedRole)
+        switch (m_expectedRole)
         {
         case SLAVE_ROLE:
             nextState = STANDBY;
@@ -186,7 +160,7 @@ BleLinkManager::NextState()
         break;
 
     case INITIATOR: // Next state can be STANDBY, INITIATOR or MASTER
-        switch (expectedRole)
+        switch (m_expectedRole)
         {
         case SLAVE_ROLE:
             nextState = STANDBY;
@@ -201,7 +175,7 @@ BleLinkManager::NextState()
         break;
 
     case MASTER: // Next state can be STANDBY or MASTER
-        switch (expectedRole)
+        switch (m_expectedRole)
         {
         case SLAVE_ROLE:
             nextState = STANDBY;
@@ -230,43 +204,44 @@ BleLinkManager::SetupLink(BleLinkManager::Role myRole,
                           uint32_t nbConnectionInterval)
 {
     NS_LOG_FUNCTION(this << myRole);
-    this->expectedRole = myRole;
+    m_expectedRole = myRole;
 
     Ptr<BleLink> link = CreateObject<BleLink>();
-    this->SetAssociatedLink(link);
+    SetAssociatedLink(link);
     otherLinkManager->SetAssociatedLink(link);
-    this->m_nextExpectedSequenceNumber = false;
-    this->m_sequenceNumber = false;
-    otherLinkManager->m_nextExpectedSequenceNumber = false;
-    otherLinkManager->m_sequenceNumber = false;
-    this->m_lastUnmappedChannelIndex = 0;
+
+    m_nextExpectedSeqNum = false;
+    m_seqNum = false;
+    m_lastUnmappedChannelIndex = 0;
+    otherLinkManager->m_nextExpectedSeqNum = false;
+    otherLinkManager->m_seqNum = false;
     otherLinkManager->m_lastUnmappedChannelIndex = 0;
     // If SLAVE: start advertising in order to find master
     //
     // to start: assume that links are created instantly
     // and receiver is found immediately.
-    if (this->expectedRole == SLAVE_ROLE)
+    if (m_expectedRole == SLAVE_ROLE)
     {
-        link->AddSlave(this->GetBBManager());
+        link->AddSlave(GetBBManager());
         link->SetMaster(otherLinkManager->GetBBManager());
         link->SetLinkType(BleLink::LinkType::POINT_TO_POINT);
-        otherLinkManager->expectedRole = MASTER_ROLE;
+        otherLinkManager->m_expectedRole = MASTER_ROLE;
     }
-    else if (this->expectedRole == MASTER_ROLE)
+    else if (m_expectedRole == MASTER_ROLE)
     {
         link->AddSlave(otherLinkManager->GetBBManager());
-        link->SetMaster(this->GetBBManager());
+        link->SetMaster(GetBBManager());
         link->SetLinkType(BleLink::LinkType::POINT_TO_POINT);
-        otherLinkManager->expectedRole = SLAVE_ROLE;
+        otherLinkManager->m_expectedRole = SLAVE_ROLE;
     }
     else // STANDBY and CONNECTIONLESS can be different,
          // but lets start with connected links
          // For CONNECTIONLESS: use other SetupLink function
     {
-        link->SetMaster(this->GetBBManager());
+        link->SetMaster(GetBBManager());
         link->SetLinkType(BleLink::LinkType::UNCONNECTED);
     }
-    link->SetChannel(this->GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
+    link->SetChannel(GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
 
     int connInterval = nbConnectionInterval; // 3200
     int txWindowSize = 5000;                 // 4*1250; // in Microseconds
@@ -274,12 +249,9 @@ BleLinkManager::SetupLink(BleLinkManager::Role myRole,
 
     if (scheduled)
     {
-        this->SetConnInterval(MicroSeconds(connInterval * 1250));
-        otherLinkManager->SetConnInterval(MicroSeconds(connInterval * 1250));
-        this->SetTransmitWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        this->SetTransmitWindowSize(MicroSeconds(txWindowSize));
-        otherLinkManager->SetTransmitWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        otherLinkManager->SetTransmitWindowSize(MicroSeconds(txWindowSize));
+        link->SetConnInterval(MicroSeconds(connInterval * 1250));
+        link->SetTxWindowOffset(MicroSeconds(txWindowOffset * 1250));
+        link->SetTxWindowSize(MicroSeconds(txWindowSize));
     }
     else
     // Random connection parameters
@@ -289,20 +261,17 @@ BleLinkManager::SetupLink(BleLinkManager::Role myRole,
         if (connInterval == 0)
             connInterval = randT->GetInteger(6, 3200);
         txWindowOffset = randT->GetInteger(0, connInterval);
-        this->SetConnInterval(MicroSeconds(connInterval * 1250));
-        otherLinkManager->SetConnInterval(MicroSeconds(connInterval * 1250));
-        this->SetTransmitWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        this->SetTransmitWindowSize(MilliSeconds(5));
-        otherLinkManager->SetTransmitWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        otherLinkManager->SetTransmitWindowSize(MilliSeconds(5));
+        link->SetConnInterval(MicroSeconds(connInterval * 1250));
+        link->SetTxWindowOffset(MicroSeconds(txWindowOffset * 1250));
+        link->SetTxWindowSize(MilliSeconds(5));
     }
 
     NS_LOG_INFO("For link " << link << " connInterval = " << connInterval * 1250
                             << "us, txWindowOffset = " << txWindowOffset * 1250
                             << "us, WindowSize = 5 ms ");
 
-    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTransmitWindow, this);
-    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTransmitWindow, otherLinkManager);
+    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, this);
+    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, otherLinkManager);
 }
 
 // Same as above, but now for multiple peers, I will be the slave
@@ -316,8 +285,12 @@ BleLinkManager::SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
                           bool collAvoid)
 {
     NS_LOG_FUNCTION(this);
-    this->expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
-    this->SetState(BleLinkManager::State::SCANNER);
+    m_expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
+    SetState(BleLinkManager::State::SCANNER);
+
+    Ptr<BleLink> link = CreateObject<BleLink>();
+    link->SetMaster(GetBBManager());
+    SetAssociatedLink(link);
 
     int connInterval = nbConnectionInterval; // 3200
     int txWindowSize = 5000;                 // in Microseconds
@@ -332,54 +305,48 @@ BleLinkManager::SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
         txWindowOffset = randT->GetInteger(0, connInterval);
     }
 
-    this->SetConnInterval(MicroSeconds(connInterval * 1250));
-    this->SetTransmitWindowOffset(MicroSeconds(txWindowOffset * 1250));
-    this->SetTransmitWindowSize(MicroSeconds(txWindowSize));
-    this->SetKeepAliveActive(false);
-
-    Ptr<BleLink> link = CreateObject<BleLink>();
-    link->SetMaster(this->GetBBManager());
     link->SetLinkType(BleLink::LinkType::BROADCAST);
-    link->SetChannel(this->GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
-    this->SetAssociatedLink(link);
-    this->m_nextExpectedSequenceNumber = false;
-    this->m_sequenceNumber = false;
-    this->m_lastUnmappedChannelIndex = 0;
-    uint16_t counter = 1;
-    uint16_t max_counter = otherLinkManagers.size() + 1;
+    link->SetChannel(GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
+    link->SetConnInterval(MicroSeconds(connInterval * 1250));
+    link->SetTxWindowOffset(MicroSeconds(txWindowOffset * 1250));
+    link->SetTxWindowSize(MicroSeconds(txWindowSize));
+    SetKeepAliveActive(false);
 
-    this->SetAdvSleepCounter(0);
-    this->SetMaxAdvSleep(max_counter);
-    this->SetAdvCollisionAvoidance(collAvoid);
+    m_nextExpectedSeqNum = false;
+    m_seqNum = false;
+    m_lastUnmappedChannelIndex = 0;
+    uint16_t counter = 1;
+    uint16_t maxCounter = otherLinkManagers.size() + 1;
+
+    SetAdvSleepCounter(0);
+    SetMaxAdvSleep(maxCounter);
+    SetAdvCollisionAvoidance(collAvoid);
 
     for (auto lm : otherLinkManagers)
     {
         lm->SetAssociatedLink(link);
-        lm->m_nextExpectedSequenceNumber = false;
-        lm->m_sequenceNumber = false;
+        lm->m_nextExpectedSeqNum = false;
+        lm->m_seqNum = false;
         lm->m_lastUnmappedChannelIndex = 0;
         link->AddSlave(lm->GetBBManager());
-        lm->expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
+
+        lm->m_expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
         lm->SetState(BleLinkManager::State::SCANNER);
 
-        lm->SetConnInterval(MicroSeconds(connInterval * 1250));
-        lm->SetTransmitWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        lm->SetTransmitWindowSize(MicroSeconds(txWindowSize));
         lm->SetKeepAliveActive(false);
-
         lm->SetAdvSleepCounter(counter);
-        lm->SetMaxAdvSleep(max_counter);
+        lm->SetMaxAdvSleep(maxCounter);
         lm->SetAdvCollisionAvoidance(collAvoid);
         counter++;
 
-        Simulator::ScheduleNow(&BleLinkManager::PrepareNextTransmitWindow, lm);
+        Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, lm);
     }
 
     NS_LOG_INFO("For link " << link << " connInterval = " << connInterval * 1250
                             << "us, txWindowOffset = " << txWindowOffset * 1250
                             << "us, WindowSize = 5 ms ");
 
-    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTransmitWindow, this);
+    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, this);
 }
 
 /*********************
@@ -401,23 +368,17 @@ BleLinkManager::SetAdvSleepCounter(uint16_t cntr)
 }
 
 void
-BleLinkManager::SetMaxAdvSleep(uint16_t max_counter)
+BleLinkManager::SetMaxAdvSleep(uint16_t maxCounter)
 {
     NS_LOG_FUNCTION(this);
-    m_advSleepMax = max_counter;
+    m_advSleepMax = maxCounter;
 }
 
 uint8_t
-BleLinkManager::GetCurrentChannelIndex()
+BleLinkManager::GetCurrentChannelIndex() const
 {
     NS_LOG_FUNCTION(this);
     return m_dataChannelIndex;
-}
-
-Ptr<BleLink>
-BleLinkManager::GetAssociatedLink()
-{
-    return m_associatedLink;
 }
 
 void
@@ -427,122 +388,14 @@ BleLinkManager::SetAssociatedLink(Ptr<BleLink> link)
     m_associatedLink = link;
 }
 
-void
-BleLinkManager::SetConnInterval(Time connInterval)
+Ptr<BleLink>
+BleLinkManager::GetAssociatedLink() const
 {
-    NS_LOG_FUNCTION(this);
-    if (connInterval >= MicroSeconds(7500) && connInterval <= Seconds(4))
-    // && connInterval%MilliSeconds(1.25) < NanoSeconds(PRECISION))
-    {
-        m_connInterval = connInterval;
-    }
-    else
-    {
-        NS_LOG_WARN("Connection interval will now be set to a value that"
-                    "is outside the range that the BLE standard accepts");
-        m_connInterval = connInterval;
-    }
-}
-
-void
-BleLinkManager::SetConnSlaveLatency(uint16_t connSlaveLatency)
-{
-    NS_LOG_FUNCTION(this);
-    if (!(connSlaveLatency <= (GetConnSupervisionTimeout() / GetConnInterval() - 1) ||
-          connSlaveLatency <= 500))
-    {
-        NS_LOG_WARN(" Connection Slave Latency will be set "
-                    "to an invalid value");
-    }
-    m_connSlaveLatency = connSlaveLatency;
-}
-
-void
-BleLinkManager::SetConnSupervisionTimeout(Time connSupervisionTimeout)
-{
-    NS_LOG_FUNCTION(this);
-    if (!((connSupervisionTimeout >= MilliSeconds(100)) && (connSupervisionTimeout <= Seconds(32))
-          //&& (connSupervisionTimeout%MilliSeconds(10) < NanoSeconds(PRECISION))
-          ))
-    {
-        NS_LOG_WARN(" Connection Supervision "
-                    "timout will be set to an invalid value");
-    }
-    m_connSupervisionTimeout = connSupervisionTimeout;
-}
-
-void
-BleLinkManager::SetConnEventCounter(uint16_t connEventCounter)
-{
-    NS_LOG_FUNCTION(this);
-    m_connEventCounter = connEventCounter;
-}
-
-void
-BleLinkManager::SetTransmitWindowOffset(Time transmitWindowOffset)
-{
-    NS_LOG_FUNCTION(this);
-    if (!((transmitWindowOffset <= this->GetConnInterval())
-          //&& (transmitWindowOffset%MilliSeconds(1.25) < NanoSeconds(PRECISION))
-          ))
-    {
-        NS_LOG_WARN("Transmit Window Offset will be set to an invalid value ");
-    }
-    m_transmitWindowOffset = transmitWindowOffset;
-}
-
-void
-BleLinkManager::SetTransmitWindowSize(Time transmitWindowSize)
-{
-    NS_LOG_FUNCTION(this);
-    if (!((transmitWindowSize <= this->GetConnInterval() - MicroSeconds(1250)) &&
-          (transmitWindowSize <= MilliSeconds(10))
-          //&& (transmitWindowSize%MilliSeconds(1.25) < NanoSeconds(PRECISION))
-          ))
-    {
-        NS_LOG_WARN("Transmit Window Size will be set to an invalid value ");
-    }
-    m_transmitWindowSize = transmitWindowSize;
+    return m_associatedLink;
 }
 
 Time
-BleLinkManager::GetConnInterval()
-{
-    return m_connInterval;
-}
-
-uint16_t
-BleLinkManager::GetConnSlaveLatency()
-{
-    return m_connSlaveLatency;
-}
-
-Time
-BleLinkManager::GetConnSupervisionTimeout()
-{
-    return m_connSupervisionTimeout;
-}
-
-uint16_t
-BleLinkManager::GetConnEventCounter()
-{
-    return m_connEventCounter;
-}
-
-Time
-BleLinkManager::GetTransmitWindowOffset()
-{
-    return m_transmitWindowOffset;
-}
-
-Time
-BleLinkManager::GetTransmitWindowSize()
-{
-    return m_transmitWindowSize;
-}
-
-Time
-BleLinkManager::GetLastTimeConnectionEstablished()
+BleLinkManager::GetLastTimeConnectionEstablished() const
 {
     return m_lastTimeConnectionEstablished;
 }
@@ -552,21 +405,21 @@ BleLinkManager::SetLastTimeConnectionEstablished(Time lasttime)
 {
     NS_LOG_FUNCTION(this);
     m_lastTimeConnectionEstablished = lasttime;
-    m_firstTransmitWindowDone = false;
+    m_firstTxWindowDone = false;
 }
 
 Time
-BleLinkManager::GetLastTransmitWindowTime()
+BleLinkManager::GetLastTxWindowTime() const
 {
-    return m_lastTransmitWindowTime;
+    return m_lastTxWindowTime;
 }
 
 void
-BleLinkManager::SetLastTransmitWindowTime(Time lasttime)
+BleLinkManager::SetLastTxWindowTime(Time lasttime)
 {
     NS_LOG_FUNCTION(this);
-    m_lastTransmitWindowTime = lasttime;
-    m_firstTransmitWindowDone = true;
+    m_lastTxWindowTime = lasttime;
+    m_firstTxWindowDone = true;
 }
 
 void
@@ -577,7 +430,7 @@ BleLinkManager::SetPeerHasMoreData(bool md)
 }
 
 bool
-BleLinkManager::GetPeerHasMoreData()
+BleLinkManager::GetPeerHasMoreData() const
 {
     return m_peerHasMoreData;
 }
@@ -590,12 +443,6 @@ BleLinkManager::GetQueue()
     return m_queue;
 }
 
-Ptr<BleBBManager>
-BleLinkManager::GetBBManager()
-{
-    return m_bbManager;
-}
-
 void
 BleLinkManager::SetBBManager(Ptr<BleBBManager> bbm)
 {
@@ -603,14 +450,20 @@ BleLinkManager::SetBBManager(Ptr<BleBBManager> bbm)
     m_bbManager = bbm;
 }
 
+Ptr<BleBBManager>
+BleLinkManager::GetBBManager() const
+{
+    return m_bbManager;
+}
+
 Ptr<BlePhyChannelPdu>
-BleLinkManager::GetCurrentPacket()
+BleLinkManager::GetCurrentPdu() const
 {
     return m_currentPdu;
 }
 
 void
-BleLinkManager::SetCurrentPacket(Ptr<BlePhyChannelPdu> pdu)
+BleLinkManager::SetCurrentPdu(Ptr<BlePhyChannelPdu> pdu)
 {
     NS_LOG_FUNCTION(this);
     m_currentPdu = pdu;
@@ -625,11 +478,11 @@ BleLinkManager::SetKeepAliveActive(bool keepAliveActive)
 bool
 BleLinkManager::NeedToSendAtLeastOne()
 {
-    if (expectedRole == MASTER_ROLE)
+    if (m_expectedRole == MASTER_ROLE)
     {
         return !m_onePacketSend;
     }
-    else if (expectedRole == SLAVE_ROLE)
+    else if (m_expectedRole == SLAVE_ROLE)
     {
         return (!m_onePacketSend) && m_keepAliveActive;
     }
@@ -643,13 +496,13 @@ void
 BleLinkManager::SetNESN(bool nesn)
 {
     NS_LOG_FUNCTION(this);
-    m_nextExpectedSequenceNumber = nesn;
+    m_nextExpectedSeqNum = nesn;
 }
 
 void
 BleLinkManager::SetSN(bool sn)
 {
-    m_sequenceNumber = sn;
+    m_seqNum = sn;
 }
 
 void
@@ -660,21 +513,21 @@ BleLinkManager::SetHopIncrement(uint8_t hopIncrement)
 }
 
 Time
-BleLinkManager::GetNextTransmitWindowTime()
+BleLinkManager::GetNextTxWindowTime() const
 {
     NS_LOG_FUNCTION(this);
 
     Time nextTXWindow = Seconds(0);
-    if (!m_firstTransmitWindowDone) // first window
+    if (!m_firstTxWindowDone) // first window
     {
-        nextTXWindow = MicroSeconds(1250) + GetTransmitWindowOffset();
+        nextTXWindow = MicroSeconds(1250) + m_associatedLink->GetTxWindowOffset();
     }
     else
     {
-        nextTXWindow = GetConnInterval();
+        nextTXWindow = m_associatedLink->GetConnInterval();
     }
     NS_LOG_INFO(" Next TX Window in " << nextTXWindow.GetSeconds()
-                                      << " my link = " << this->GetAssociatedLink());
+                                      << " my link = " << m_associatedLink);
     return nextTXWindow;
 }
 
@@ -685,37 +538,35 @@ BleLinkManager::SetMyLastMD(bool md)
 }
 
 bool
-BleLinkManager::GetMyLastMD()
+BleLinkManager::GetMyLastMD() const
 {
     return m_lastMD;
 }
 
 bool
-BleLinkManager::IsInsideLastTransmitWindow(Time thisTime)
+BleLinkManager::IsInsideLastTxWindow(Time thisTime)
 {
-    return (thisTime >= GetLastTransmitWindowTime() &&
-            thisTime <= GetLastTransmitWindowTime() + GetTransmitWindowSize());
+    return (thisTime >= GetLastTxWindowTime() &&
+            thisTime <= GetLastTxWindowTime() + m_associatedLink->GetTxWindowSize());
 }
 
 // Prepares the simulator for the next transmitwindow
 // that is comming
 void
-BleLinkManager::PrepareNextTransmitWindow()
+BleLinkManager::PrepareNextTxWindow()
 {
     NS_LOG_FUNCTION(this);
-    m_nextWindow = Simulator::Schedule(GetNextTransmitWindowTime(),
-                                       &BleLinkManager::StartTransmitWindow,
-                                       this);
+    m_nextWindow = Simulator::Schedule(GetNextTxWindowTime(), &BleLinkManager::StartTxWindow, this);
 }
 
 bool
-BleLinkManager::ManageSequenceNumberTX(void)
+BleLinkManager::ManageSeqNumTx(void)
 {
-    NS_LOG_FUNCTION(this << m_sequenceNumber << m_nextExpectedSequenceNumber);
-    if (m_sequenceNumber != m_nextExpectedSequenceNumber)
+    NS_LOG_FUNCTION(this << m_seqNum << m_nextExpectedSeqNum);
+    if (m_seqNum != m_nextExpectedSeqNum)
     {
         NS_LOG_INFO("previous ack, sending new data");
-        m_sequenceNumber = !m_sequenceNumber;
+        m_seqNum = !m_seqNum;
         return true;
     }
     else
@@ -726,10 +577,10 @@ BleLinkManager::ManageSequenceNumberTX(void)
 }
 
 bool
-BleLinkManager::ManageSequenceNumberRX(void)
+BleLinkManager::ManageSeqNumRx(void)
 {
-    NS_LOG_FUNCTION(this << m_sequenceNumber << m_nextExpectedSequenceNumber);
-    if (m_sequenceNumber != m_nextExpectedSequenceNumber)
+    NS_LOG_FUNCTION(this << m_seqNum << m_nextExpectedSeqNum);
+    if (m_seqNum != m_nextExpectedSeqNum)
     {
         NS_LOG_INFO("Received old data, ignoring");
         return false;
@@ -737,13 +588,13 @@ BleLinkManager::ManageSequenceNumberRX(void)
     else
     {
         NS_LOG_INFO("Receiving new data");
-        m_nextExpectedSequenceNumber = !m_nextExpectedSequenceNumber;
+        m_nextExpectedSeqNum = !m_nextExpectedSeqNum;
         return true;
     }
 }
 
 void
-BleLinkManager::SendNextPacket()
+BleLinkManager::SendNextPdu()
 {
     NS_LOG_FUNCTION(this);
     Time currentTime = Simulator::Now();
@@ -756,12 +607,12 @@ BleLinkManager::SendNextPacket()
     }
     else
     {
-        readyForNewData = ManageSequenceNumberTX();
+        readyForNewData = ManageSeqNumTx();
     }
 
-    if (IsInsideLastTransmitWindow(currentTime))
+    if (IsInsideLastTxWindow(currentTime))
     {
-        if (GetCurrentPacket() && (!readyForNewData) && (GetState() != ADVERTISER))
+        if (GetCurrentPdu() && (!readyForNewData) && (GetState() != ADVERTISER))
         {
             // Transmission of a packet failed during the last
             // TX slot, resend this packet first.
@@ -792,14 +643,14 @@ BleLinkManager::SendNextPacket()
                 {
                     header = BleLinkLayerHeader(DATA);
                     header.SetLLID(LL_DATA_PDU_START);
-                    header.SetNESN(m_nextExpectedSequenceNumber);
-                    header.SetSN(m_sequenceNumber);
+                    header.SetNESN(m_nextExpectedSeqNum);
+                    header.SetSN(m_seqNum);
                     // More data to send
                     header.SetMD(!m_queue->IsEmpty());
                     SetMyLastMD(!m_queue->IsEmpty());
                 }
                 header.SetLength(packet->GetSize());
-                SetCurrentPacket(Create<BlePhyChannelPdu>(packet, header));
+                SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
                 m_onePacketSend = true;
             }
             else
@@ -822,9 +673,9 @@ BleLinkManager::SendNextPacket()
                     header.SetLLID(LL_DATA_PDU_START);
                     header.SetMD(0);
                     SetMyLastMD(0);
-                    header.SetNESN(m_nextExpectedSequenceNumber);
-                    header.SetSN(m_sequenceNumber);
-                    SetCurrentPacket(Create<BlePhyChannelPdu>(dummyPacket, header));
+                    header.SetNESN(m_nextExpectedSeqNum);
+                    header.SetSN(m_seqNum);
+                    SetCurrentPdu(Create<BlePhyChannelPdu>(dummyPacket, header));
                     m_onePacketSend = true;
                 }
                 else
@@ -833,7 +684,7 @@ BleLinkManager::SendNextPacket()
             }
         }
 
-        if (GetCurrentPacket())
+        if (GetCurrentPdu())
         {
             Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
                                    GetBBManager()->GetLinkController(),
@@ -858,9 +709,9 @@ BleLinkManager::HandleTxDone()
 {
     NS_LOG_FUNCTION(this);
     this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
-    this->SetCurrentPacket(0);
+    this->SetCurrentPdu(0);
     Time currentTime = Simulator::Now();
-    if (IsInsideLastTransmitWindow(currentTime) && GetPeerHasMoreData())
+    if (IsInsideLastTxWindow(currentTime) && GetPeerHasMoreData())
     {
         Simulator::Schedule(MicroSeconds(T_IFS),
                             &BleLinkController::PrepareForReception,
@@ -874,9 +725,9 @@ BleLinkManager::HandleTxDone()
 }
 
 void
-BleLinkManager::StartTransmitWindow()
+BleLinkManager::StartTxWindow()
 {
-    // Schedule EndTransmitWindow
+    // Schedule EndTxWindow
     // If Master:
     // Go in TX mode
     // Check if there is a packet in queue
@@ -893,31 +744,32 @@ BleLinkManager::StartTransmitWindow()
     {
         this->GetBBManager()->SetActiveLinkManager(this);
 
-        NS_LOG_INFO(this << " Start of a TransmitWindow, my Role = " << expectedRole
+        NS_LOG_INFO(this << " Start of a TransmitWindow, my Role = " << m_expectedRole
                          << " my state = " << GetState() << " my link = "
                          << this->GetAssociatedLink() << " this BBM = " << this->GetBBManager());
 
-        SetLastTransmitWindowTime(Simulator::Now());
-        m_endOfCurrentWindow =
-            Simulator::Schedule(GetTransmitWindowSize(), &BleLinkManager::EndTransmitWindow, this);
+        SetLastTxWindowTime(Simulator::Now());
+        m_endOfCurrentWindow = Simulator::Schedule(m_associatedLink->GetTxWindowSize(),
+                                                   &BleLinkManager::EndTxWindow,
+                                                   this);
 
-        m_firstTransmitWindowDone = true;
+        m_firstTxWindowDone = true;
         m_onePacketSend = false;
         SetMyLastMD(true);
 
-        PrepareNextTransmitWindow();
+        PrepareNextTxWindow();
         ManageChannelSelection();
-        if (expectedRole == MASTER_ROLE)
+        if (m_expectedRole == MASTER_ROLE)
         {
-            SendNextPacket();
+            SendNextPdu();
         }
-        else if (expectedRole == SLAVE_ROLE)
+        else if (m_expectedRole == SLAVE_ROLE)
         {
             Simulator::ScheduleNow(&BleLinkController::PrepareForReception,
                                    this->GetBBManager()->GetLinkController(),
                                    this);
         }
-        else if (expectedRole == CONNECTIONLESS_ROLE)
+        else if (m_expectedRole == CONNECTIONLESS_ROLE)
         {
             if (this->GetState() == SCANNER)
             {
@@ -927,7 +779,7 @@ BleLinkManager::StartTransmitWindow()
                     // Data in Queue to advertise
                     // ==> move to advertiser state, make sure to exit afterwards
                     this->SetState(ADVERTISER);
-                    SendNextPacket();
+                    SendNextPdu();
                 }
                 else
                 {
@@ -969,24 +821,24 @@ BleLinkManager::StartTransmitWindow()
 
         // This can be false only if the active link manager
         // is transmitting outside tx window
-        NS_ASSERT(this->GetBBManager()->GetActiveLinkManager()->IsInsideLastTransmitWindow(
-            Simulator::Now()));
+        NS_ASSERT(
+            this->GetBBManager()->GetActiveLinkManager()->IsInsideLastTxWindow(Simulator::Now()));
 
         // Callback management
         this->GetBBManager()->GetNetDevice()->NotifyTxWindowSkipped();
 
-        SetLastTransmitWindowTime(Simulator::Now());
-        PrepareNextTransmitWindow();
+        SetLastTxWindowTime(Simulator::Now());
+        PrepareNextTxWindow();
         ManageChannelSelection();
     }
 }
 
 void
-BleLinkManager::EndTransmitWindow()
+BleLinkManager::EndTxWindow()
 {
     NS_LOG_FUNCTION(this);
 
-    NS_LOG_INFO(this << " End of a TransmitWindow, my Role = " << expectedRole << " my link = "
+    NS_LOG_INFO(this << " End of a TransmitWindow, my Role = " << m_expectedRole << " my link = "
                      << this->GetAssociatedLink() << " this BBM = " << this->GetBBManager());
 
     NS_LOG_INFO("End of a TransmitWindow");
@@ -997,7 +849,7 @@ BleLinkManager::EndTransmitWindow()
     {
         this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
     }
-    else if (this->expectedRole == CONNECTIONLESS_ROLE)
+    else if (this->m_expectedRole == CONNECTIONLESS_ROLE)
     {
         this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
         this->GetBBManager()->SetActiveLinkManager(0);
@@ -1027,7 +879,7 @@ BleLinkManager::EndTransmitWindow()
 }
 
 bool
-BleLinkManager::IsUsedChannel(uint8_t channelIndex)
+BleLinkManager::IsUsedChannel(uint8_t channelIndex) const
 {
     for (auto v : this->m_usedChannels)
     {
