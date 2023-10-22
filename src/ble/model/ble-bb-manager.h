@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_BB_MANAGER_H
@@ -49,7 +48,7 @@ class BleNetDevice;
 /**
  * \ingroup ble
  *
- * Implements the broadbandmanager of the BLE protocol
+ * Implements the basebandmanager of the BLE protocol
  */
 class BleBBManager : public Object
 {
@@ -57,69 +56,143 @@ class BleBBManager : public Object
     BleBBManager();
     BleBBManager(Ptr<BleNetDevice> bleNetDevice);
     ~BleBBManager();
-    void DoDispose();
 
     static TypeId GetTypeId();
 
-    BlePhy::State GetPhyState();
-
-    Ptr<BlePhy> GetPhy();
-    Ptr<BleLinkController> GetLinkController();
-    Ptr<BleNetDevice> GetNetDevice();
+    /**
+     * \param netDevice the Net Device to use.
+     */
     void SetNetDevice(Ptr<BleNetDevice> netDevice);
-    void SetPhy(Ptr<BlePhy> phy);
+
+    /**
+     * \return the current PHY State
+     */
+    BlePhy::State GetPhyState();
+    /**
+     * \return the phy we are currently using.
+     */
+    Ptr<BlePhy> GetPhy();
+    /**
+     * \return the Link Controller we are currently using.
+     */
+    Ptr<BleLinkController> GetLinkController();
+    /**
+     * \return the Net Device we are currently using.
+     */
+    Ptr<BleNetDevice> GetNetDevice();
+    /**
+     * \return the queue storing the packet to be transmitted.
+     */
     Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
 
-    // Ptr<Packet> GetCurrentPacket();
-    // void SetCurrentPacket(Ptr<Packet> packet);
-
-    // Add a link to the list of links that can be associated
-    // to this device
+    /**
+     * Add a Link Manager to the list
+     *
+     * \param linkManager the link manager to be added
+     */
     void AddLinkManager(Ptr<BleLinkManager> linkManager);
+    /**
+     * Create a new link
+     *
+     * \param otherBBManager the baseband manager of the peer device to be linked to
+     * \param myRole the role of the net device in this link
+     * \return the created link
+     */
     Ptr<BleLink> CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role myRole);
+    /**
+     * Create a new link with scheduled connection parameters
+     *
+     * \param otherBBManager the baseband manager of the peer device to be linked to
+     * \param myRole the role of the net device in this link
+     * \param scheduled whether is scheduled or not
+     * \param nbTxWindowOffset transmitWindowOffset
+     * \param nbConnectionInterval connInterval
+     * \return the created link
+     */
     Ptr<BleLink> CreateLinkScheduled(Ptr<BleBBManager> otherBBManager,
                                      BleLinkManager::Role myRole,
                                      bool scheduled,
                                      uint32_t nbTxWindowOffset,
                                      uint32_t nbConnectionInterval);
-
-    // Create a link with multiple nodes. this device will be the master
+    /**
+     * Create a link with multiple nodes. This device will be the master
+     *
+     * \param otherBBManagers the baseband managers of the peer devices to be linked to
+     * \param scheduled whether is scheduled or not
+     * \param nbTxWindowOffset transmitWindowOffset
+     * \param nbConnectionInterval connInterval
+     * \param collAvoid collision avoidance offset
+     * \return the created link
+     */
     Ptr<BleLink> CreateLinkScheduledMultipleNodes(std::list<Ptr<BleBBManager>> otherBBManagers,
                                                   bool scheduled,
                                                   uint32_t nbTxWindowOffset,
                                                   uint32_t nbConnectionInterval,
                                                   bool collAvoid);
 
-    // Check if a specific link exists
+    /**
+     * Check if a specific link exists
+     *
+     * \param link the link to be checked
+     * \return whether exits or not
+     */
     bool LinkExists(Ptr<BleLink> link);
-    bool LinkManagerExists(Ptr<BleLinkManager> linkManager);
-
-    // Check if a link to a device with a specific address exists
+    /**
+     * \param address the address of the link to be checked
+     * \return whether exits or not
+     */
     bool LinkExists(BleAccessAddress address);
-    // Get link to a specific address.
-    Ptr<BleLink> GetLink(BleAccessAddress address);
-    Ptr<BleLinkManager> GetLinkManager(BleAccessAddress address);
-
+    /**
+     * Check if a specific link manager exists
+     *
+     * \param linkManager the link manager to be checked
+     * \return whether exits or not
+     */
+    bool LinkManagerExists(Ptr<BleLinkManager> linkManager);
+    /**
+     * \return the number of links associated to the net device
+     */
     uint32_t CountLinks();
 
-    void TryAgain();
+    /**
+     * Get the link connected to a specific peer device
+     *
+     * \param address the address of the peer device
+     * \return the corresponding link
+     */
+    Ptr<BleLink> GetLink(BleAccessAddress address);
+    /**
+     * \param address the address of the peer device
+     * \return the link manager of the corresponding link
+     */
+    Ptr<BleLinkManager> GetLinkManager(BleAccessAddress address);
 
-    /*
-     * Checks if there is a new item in the netdevice queue qnd
-     * forwards this item to the right LinkManager's queue.
+    /**
+     * Checks if there is a new item in the net device queue and forwards this item to the right
+     * LinkManager's queue.
      */
     void HandlePacket();
+    /**
+     * Resend the last packet.
+     */
+    void TryAgain();
 
-    /*
-     * The link manager that has control over the phy device at the moment
-     * this is necessary so we could reply using the right parameters /
-     * window etc.
+    /**
+     * The link manager that has control over the phy device at the moment.
+     * This is necessary so we could reply using the right parameters/window etc.
+     *
+     * \param lm the current active link manager
      */
     void SetActiveLinkManager(Ptr<BleLinkManager> lm);
+    /**
+     * \return the current active link manager
+     */
     Ptr<BleLinkManager> GetActiveLinkManager();
 
+    void DoDispose() override;
+
   private:
-    Ptr<BleNetDevice> m_netDevice;                 //!< net device of the BroadBand manager
+    Ptr<BleNetDevice> m_netDevice;                 //!< net device of the baseband manager
     std::list<Ptr<BleLinkManager>> m_linkManagers; //!< The LinkManagers list of the device
     Ptr<BleLinkManager>
         m_activeLinkManager; //!< The LinkManager that has control over the device at this moment

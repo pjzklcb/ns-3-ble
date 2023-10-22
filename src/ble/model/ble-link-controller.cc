@@ -41,7 +41,7 @@ BleLinkController::GetTypeId(void)
         TypeId("ns3::BleLinkController")
             .SetParent<Object>()
             .AddConstructor<BleLinkController>()
-            // Add attributes and tracesources
+            .SetGroupName("Ble")
             .AddTraceSource("MacTx",
                             "Trace source indicating a packet has arrived "
                             "for transmission by this device",

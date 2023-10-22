@@ -20,11 +20,12 @@
 
 #include "ble-link-manager.h"
 
-#include "ns3/log.h"
 #include "ble-bb-manager.h"
-#include "ble-net-device.h"
 #include "ble-link-controller.h"
 #include "ble-link-layer-header.h"
+#include "ble-net-device.h"
+
+#include "ns3/log.h"
 #include "ns3/multi-model-spectrum-channel.h"
 
 namespace ns3
@@ -37,8 +38,10 @@ NS_OBJECT_ENSURE_REGISTERED(BleLinkManager);
 TypeId
 BleLinkManager::GetTypeId()
 {
-    static TypeId tid =
-        TypeId("ns3::BleLinkManager").SetParent<Object>().AddConstructor<BleLinkManager>();
+    static TypeId tid = TypeId("ns3::BleLinkManager")
+                            .SetParent<Object>()
+                            .AddConstructor<BleLinkManager>()
+                            .SetGroupName("Ble");
     return tid;
 }
 

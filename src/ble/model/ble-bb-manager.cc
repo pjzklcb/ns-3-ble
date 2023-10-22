@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-bb-manager.h"
@@ -33,11 +32,12 @@ NS_LOG_COMPONENT_DEFINE("BleBBManager");
 NS_OBJECT_ENSURE_REGISTERED(BleBBManager);
 
 TypeId
-BleBBManager::GetTypeId(void)
+BleBBManager::GetTypeId()
 {
     static TypeId tid = TypeId("ns3::BleBBManager")
                             .SetParent<Object>()
                             .AddConstructor<BleBBManager>()
+                            .SetGroupName("Ble")
                             .AddAttribute("BleNetDevice",
                                           "The Net Device of this device.",
                                           PointerValue(),
@@ -80,7 +80,6 @@ BleBBManager::DoDispose()
 BleBBManager::BleBBManager(Ptr<BleNetDevice> bleNetDevice)
 {
     NS_LOG_FUNCTION(this);
-
     m_netDevice = bleNetDevice;
 }
 
@@ -99,13 +98,6 @@ Ptr<BleNetDevice>
 BleBBManager::GetNetDevice()
 {
     return m_netDevice;
-}
-
-void
-BleBBManager::SetPhy(Ptr<BlePhy> phy)
-{
-    NS_LOG_FUNCTION(this);
-    GetNetDevice()->SetPhy(phy);
 }
 
 BlePhy::State
@@ -136,18 +128,11 @@ BleBBManager::GetLinkController()
     return GetNetDevice()->GetLinkController();
 }
 
-// Ptr<Packet>
-// BleBBManager::GetCurrentPacket()
-// {
-//     return GetLinkController()->GetCurrentPacket();
-// }
-
-// void
-// BleBBManager::SetCurrentPacket(Ptr<Packet> packet)
-// {
-//     NS_LOG_FUNCTION(this);
-//     GetLinkController()->SetCurrentPacket(packet);
-// }
+Ptr<BleLinkManager>
+BleBBManager::GetActiveLinkManager()
+{
+    return m_activeLinkManager;
+}
 
 void
 BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
@@ -161,12 +146,6 @@ BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
         NS_ASSERT(GetPhyState() == BlePhy::State::IDLE);
     }
     m_activeLinkManager = lm;
-}
-
-Ptr<BleLinkManager>
-BleBBManager::GetActiveLinkManager()
-{
-    return m_activeLinkManager;
 }
 
 /******************************

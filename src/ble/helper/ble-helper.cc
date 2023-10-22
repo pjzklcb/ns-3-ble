@@ -21,7 +21,6 @@
 
 #include "ns3/applications-module.h"
 #include "ns3/ble-access-address.h"
-#include "ns3/ipv4-global-routing-helper.h"
 #include "ns3/names.h"
 #include "ns3/nstime.h"
 #include <ns3/ble-module.h>
@@ -30,7 +29,6 @@
 #include <ns3/log.h>
 #include <ns3/mobility-model.h>
 #include <ns3/multi-model-spectrum-channel.h>
-#include <ns3/onoff-application.h>
 #include <ns3/packet.h>
 #include <ns3/propagation-delay-model.h>
 #include <ns3/propagation-loss-model.h>
@@ -194,24 +192,30 @@ BleHelper::Install(NodeContainer c)
     for (NodeContainer::Iterator i = c.Begin(); i != c.End(); i++)
     {
         Ptr<Node> nodeI = *i;
-        Ptr<BleNetDevice> deviceI = CreateObject<BleNetDevice>();
-        devices.Add(deviceI);
+        // Create PHY
         Ptr<BlePhy> phy = Create<BlePhy>();
-        Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
         if (!m_spectrumModel)
             m_spectrumModel = phy->GetRxSpectrumModel();
         else
             phy->SetRxSpectrumModel(m_spectrumModel);
+        phy->SetChannel(m_channel);
+        phy->SetAntenna(Create<IsotropicAntennaModel>());
+        phy->SetMobility(nodeI->GetObject<MobilityModel>());
+
+        // Create LinkController
+        Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
+        blc->SetAllChannels(m_allChannels);
+
+        // Create NetDevice
+        Ptr<BleNetDevice> deviceI = CreateObject<BleNetDevice>();
+        devices.Add(deviceI);
+
+        // Configure
         deviceI->SetPhy(phy);
         deviceI->SetLinkController(blc);
         deviceI->SetAddress(BleAccessAddress::Allocate());
-        blc->SetNetDevice(deviceI);
-        blc->SetAllChannels(m_allChannels);
-        phy->SetDevice(deviceI);
-        phy->SetMobility(nodeI->GetObject<MobilityModel>());
-        phy->SetChannel(m_channel);
-        phy->SetAntenna(Create<IsotropicAntennaModel>());
         nodeI->AddDevice(deviceI);
+
         // deviceI->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, phy));
         phy->SetTransmissionEndCallback(
             MakeCallback(&BleNetDevice::NotifyTransmissionEnd, deviceI));
@@ -275,7 +279,7 @@ BleHelper::AssignStreams(NetDeviceContainer c, int64_t stream)
 }
 
 void
-BleHelper::PcapSniffBle(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet)
+BleHelper::PcapSniffRxEvent(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet, uint8_t channel)
 {
     uint32_t dlt = file->GetDataLinkType();
     switch (dlt)
@@ -286,13 +290,13 @@ BleHelper::PcapSniffBle(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet)
     case PcapHelper::DLT_NORDIC_BLE: {
         Ptr<Packet> p = packet->Copy();
         NordicBleHeader header;
-        GetNordicBleHeader(header, p, NordicBleHeader::EVENT_PACKET, 37, 70, MicroSeconds(40));
+        GetNordicBleHeader(header, p, NordicBleHeader::EVENT_PACKET, channel, 70, MicroSeconds(40));
         p->AddHeader(header);
         file->Write(Simulator::Now(), p);
         return;
     }
     default:
-        NS_ABORT_MSG("PcapSniffBle(): Unexpected data link type " << dlt);
+        NS_ABORT_MSG("PcapSniffRxEvent(): Unexpected data link type " << dlt);
     }
 }
 
@@ -308,6 +312,7 @@ BleHelper::GetNordicBleHeader(NordicBleHeader& header,
     header.IncrementPacketCounter();
     header.SetPacketType(packetType);
 
+    // Check CRC
     Ptr<Packet> copy = packet->Copy();
     BleLLPacketHeader accessAddressHeader;
     copy->RemoveHeader(accessAddressHeader);
@@ -319,7 +324,7 @@ BleHelper::GetNordicBleHeader(NordicBleHeader& header,
     {
         header.SetFlags(NordicBleHeader::CRC_OK);
     }
-    
+
     header.SetChannel(channelIndex);
     header.SetRSSI(rssi);
     header.IncrementEventCounter();
@@ -366,16 +371,8 @@ BleHelper::EnablePcapInternal(std::string prefix,
     Ptr<PcapFileWrapper> file =
         pcapHelper.CreateFile(filename, std::ios::out, PcapHelper::DLT_NORDIC_BLE);
 
-    if (promiscuous == true)
-    {
-        device->TraceConnectWithoutContext("PromiscSniffer",
-                                           MakeBoundCallback(&PcapSniffBle, file));
-    }
-    else
-    {
-        device->TraceConnectWithoutContext("MonitorSnifferRx",
-                                           MakeBoundCallback(&PcapSniffBle, file));
-    }
+    auto phy = device->GetPhy();
+    phy->TraceConnectWithoutContext("MonitorSnifferRx", MakeBoundCallback(&PcapSniffRxEvent, file));
 }
 
 void

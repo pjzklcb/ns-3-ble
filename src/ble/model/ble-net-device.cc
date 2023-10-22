@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-net-device.h"
@@ -34,10 +33,10 @@
 #include "ns3/log.h"
 #include "ns3/pointer.h"
 #include "ns3/queue.h"
+#include "ns3/random-variable-stream.h"
 #include "ns3/simulator.h"
 #include "ns3/trace-source-accessor.h"
 #include "ns3/uinteger.h"
-#include "ns3/random-variable-stream.h"
 
 namespace ns3
 {
@@ -47,11 +46,12 @@ NS_LOG_COMPONENT_DEFINE("BleNetDevice");
 NS_OBJECT_ENSURE_REGISTERED(BleNetDevice);
 
 TypeId
-BleNetDevice::GetTypeId(void)
+BleNetDevice::GetTypeId()
 {
     static TypeId tid =
         TypeId("ns3::BleNetDevice")
             .SetParent<NetDevice>()
+            .SetGroupName("Ble")
             .AddConstructor<BleNetDevice>()
             .AddAttribute("Mtu",
                           "The Maximum Transmission Unit",
@@ -63,24 +63,12 @@ BleNetDevice::GetTypeId(void)
                           PointerValue(),
                           MakePointerAccessor(&BleNetDevice::GetPhy, &BleNetDevice::SetPhy),
                           MakePointerChecker<BlePhy>())
-            // .AddAttribute(
-            //     "BBManager",
-            //     "The BroadBand manager attached to this device.",
-            //     PointerValue(),
-            //     MakePointerAccessor(&BleNetDevice::GetBBManager, &BleNetDevice::SetBBManager),
-            //     MakePointerChecker<BleBBManager>())
-            // .AddAttribute(
-            //     "LinkManager",
-            //     "The link manager attached to this device.",
-            //     PointerValue(),
-            //     MakePointerAccessor(&BleNetDevice::GetLinkManager,
-            //     &BleNetDevice::SetLinkManager), MakePointerChecker<BleLinkManager>())
-            // .AddAttribute("LinkController",
-            //               "The link controller attached to this device.",
-            //               PointerValue(),
-            //               MakePointerAccessor(&BleNetDevice::GetLinkController,
-            //                                   &BleNetDevice::SetLinkController),
-            //               MakePointerChecker<BleLinkController>())
+            .AddAttribute("LinkController",
+                          "The link controller attached to this device.",
+                          PointerValue(),
+                          MakePointerAccessor(&BleNetDevice::GetLinkController,
+                                              &BleNetDevice::SetLinkController),
+                          MakePointerChecker<BleLinkController>())
             .AddTraceSource("MacTx",
                             "Trace source indicating a packet has arrived "
                             "for transmission by this device",
@@ -99,10 +87,10 @@ BleNetDevice::GetTypeId(void)
                             MakeTraceSourceAccessor(&BleNetDevice::m_llPromiscRxTrace),
                             "ns3::Packet::TracedCallback")
             .AddTraceSource("MonitorSnifferRx",
-                            "Trace source simulating a wifi device in monitor mode "
+                            "Trace source simulating a BLE device in monitor mode "
                             "sniffing all received frames",
                             MakeTraceSourceAccessor(&BleNetDevice::m_llMonitorSniffRxTrace),
-                            "ns3::Packet::TracedCallback")
+                            "ns3::BlePhy::MonitorSnifferRxTracedCallback")
             .AddTraceSource("MacRx",
                             "A packet has been received by this device, "
                             "has been passed up from the physical layer "
@@ -122,34 +110,15 @@ BleNetDevice::GetTypeId(void)
                             "Two Link managers wanted to use the PHY at the same time, "
                             "so one of them needed to skip a TX window, ",
                             MakeTraceSourceAccessor(&BleNetDevice::m_llTxWindowSkipped),
-                            "ns3::BleNetDevice::TracedCallback")
-
-        ;
+                            "ns3::BleNetDevice::TracedCallback");
     return tid;
 }
 
 BleNetDevice::BleNetDevice()
+    : m_configComplete(false)
 {
     NS_LOG_FUNCTION(this);
-    m_node = nullptr;
-
-    Ptr<BleNetDevice> nd_pointer = Ptr<BleNetDevice>(this);
-
     m_bbManager = CreateObject<BleBBManager>();
-    m_bbManager->SetNetDevice(nd_pointer);
-
-    Ptr<BlePhy> phy = CreateObject<BlePhy>();
-    phy->SetDevice(nd_pointer);
-    m_bbManager->SetPhy(phy);
-    SetPhy(phy);
-    SetLinkController(CreateObject<BleLinkController>());
-    GetLinkController()->SetNetDevice(nd_pointer);
-
-    Ptr<DropTailQueue<BleQueueDiscItem>> packetQueue = Create<DropTailQueue<BleQueueDiscItem>>();
-    packetQueue->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
-    SetQueue(packetQueue);
-
-    // NS_LOG_INFO ("BleNetDevice constructor done");
 }
 
 BleNetDevice::~BleNetDevice()
@@ -172,11 +141,6 @@ BleNetDevice::DoDispose()
     {
         m_bbManager->Dispose();
         m_bbManager = nullptr;
-    }
-    if (m_linkManager)
-    {
-        m_linkManager->Dispose();
-        m_linkManager = nullptr;
     }
     if (m_linkController)
     {
@@ -216,6 +180,24 @@ BleNetDevice::DoInitialize()
 }
 
 void
+BleNetDevice::CompleteConfig()
+{
+    if (!m_phy || !m_bbManager || !m_linkController || !m_node || m_configComplete)
+    {
+        return;
+    }
+    m_phy->SetDevice(this);
+    m_linkController->SetNetDevice(this);
+    m_bbManager->SetNetDevice(this);
+
+    Ptr<DropTailQueue<BleQueueDiscItem>> packetQueue = Create<DropTailQueue<BleQueueDiscItem>>();
+    packetQueue->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
+    SetQueue(packetQueue);
+
+    m_configComplete = true;
+}
+
+void
 BleNetDevice::SetQueue(Ptr<DropTailQueue<BleQueueDiscItem>> q)
 {
     NS_LOG_FUNCTION(this << q);
@@ -227,24 +209,21 @@ BleNetDevice::SetPhy(Ptr<BlePhy> phy)
 {
     NS_LOG_FUNCTION(this << phy);
     m_phy = phy;
+    CompleteConfig();
 }
 
 void
 BleNetDevice::SetBBManager(Ptr<BleBBManager> bbManager)
 {
     m_bbManager = bbManager;
-}
-
-void
-BleNetDevice::SetLinkManager(Ptr<BleLinkManager> linkManager)
-{
-    m_linkManager = linkManager;
+    CompleteConfig();
 }
 
 void
 BleNetDevice::SetLinkController(Ptr<BleLinkController> linkController)
 {
     m_linkController = linkController;
+    CompleteConfig();
 }
 
 Ptr<DropTailQueue<BleQueueDiscItem>>
@@ -265,12 +244,6 @@ Ptr<BleBBManager>
 BleNetDevice::GetBBManager() const
 {
     return m_bbManager;
-}
-
-Ptr<BleLinkManager>
-BleNetDevice::GetLinkManager() const
-{
-    return m_linkManager;
 }
 
 Ptr<BleLinkController>
@@ -339,28 +312,24 @@ BleNetDevice::GetBroadcast() const
     return BleAccessAddress::GetBroadcast().ConvertTo();
 }
 
-// Returns tur if this device supports multicast
-//  False for BLE
 bool
 BleNetDevice::IsMulticast() const
 {
     NS_LOG_FUNCTION(this);
-    // return false;
-    //  In this case, multicast equals broadcast
-
-    return true;
+    return false;
 }
 
 Address
 BleNetDevice::GetMulticast(Ipv4Address addr) const
 {
-    //  No multicast supported, just return the broadcast address
+    NS_ASSERT("BLE does not support multicast!");
     return GetBroadcast();
 }
 
 Address
 BleNetDevice::GetMulticast(Ipv6Address addr) const
 {
+    NS_ASSERT("BLE does not support multicast!");
     return GetBroadcast();
 }
 
@@ -386,6 +355,7 @@ void
 BleNetDevice::SetNode(Ptr<Node> node)
 {
     m_node = node;
+    CompleteConfig();
 }
 
 Ptr<Channel>
@@ -395,11 +365,9 @@ BleNetDevice::GetChannel() const
     return m_phy->GetChannel();
 }
 
-// Returns true if ARP is needed, false otherwise.
-//  For your information: ARP = Address Resolution Protocol
 bool
 BleNetDevice::NeedsArp() const
-{
+{ // Returns true if Address Resolution Protocol is needed, false otherwise.
     return false;
 }
 
@@ -411,33 +379,31 @@ BleNetDevice::IsLinkUp() const
 }
 
 void
-BleNetDevice::AddLinkChangeCallback(Callback<void> callback)
+BleNetDevice::AddLinkChangeCallback(Callback<void> cb)
 {
-    NS_LOG_FUNCTION(&callback);
-    m_linkChangeCallbacks.ConnectWithoutContext(callback);
+    NS_LOG_FUNCTION(this << &cb);
+    m_linkChangeCallbacks.ConnectWithoutContext(cb);
 }
 
 void
 BleNetDevice::SetReceiveCallback(NetDevice::ReceiveCallback cb)
 {
-    NS_LOG_FUNCTION(&cb);
-    NS_LOG_LOGIC("Receive callback set");
+    NS_LOG_FUNCTION(this << &cb);
     m_rxCallback = cb;
 }
 
 void
 BleNetDevice::SetPromiscReceiveCallback(NetDevice::PromiscReceiveCallback cb)
 {
-    NS_LOG_FUNCTION(&cb);
-    NS_LOG_LOGIC("Promisc receive callback set");
+    NS_LOG_FUNCTION(this << &cb);
     m_promiscRxCallback = cb;
 }
 
 void
-BleNetDevice::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback c)
+BleNetDevice::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb)
 {
-    NS_LOG_FUNCTION(this);
-    GetLinkController()->SetGenericPhyTxStartCallback(c);
+    NS_LOG_FUNCTION(this << &cb);
+    GetLinkController()->SetGenericPhyTxStartCallback(cb);
 }
 
 bool
@@ -467,7 +433,7 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
     // If the device is idle, transmission starts immediately. Otherwise,
     // the transmission will be started by NotifyTransmissionEnd
     NS_LOG_LOGIC("Enqueueing new packet of length " << packet->GetSize());
-    Simulator::ScheduleNow(&BleBBManager::TryAgain, this->GetBBManager());
+    Simulator::ScheduleNow(&BleBBManager::TryAgain, GetBBManager());
 
     Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, accessAddress);
     NS_LOG_INFO("Max size of queue = " << m_queue->GetMaxSize());
@@ -525,7 +491,7 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
     PacketType packetType;
     // if (header.GetDestAddr() == this->GetBroadcast())
     // {
-        packetType = PACKET_BROADCAST;
+    packetType = PACKET_BROADCAST;
     // }
     // else if (header.GetDestAddr() == this->GetAddress16())
     // {
@@ -545,9 +511,9 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
 
     // if (packetType == PACKET_BROADCAST)
     // {
-        m_llMonitorSniffRxTrace(copy);
-        // NS_ASSERT(copy);
-        // m_rxCallback(nd_pointer, copy, 0, GetBroadcast());
+    m_llMonitorSniffRxTrace(copy, 37);
+    // NS_ASSERT(copy);
+    // m_rxCallback(nd_pointer, copy, 0, GetBroadcast());
     // }
     // else if (packetType != PACKET_OTHERHOST)
     // {

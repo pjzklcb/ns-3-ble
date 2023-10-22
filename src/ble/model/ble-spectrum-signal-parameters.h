@@ -36,8 +36,7 @@ namespace ns3
  */
 struct BleSpectrumSignalParameters : public SpectrumSignalParameters
 {
-    // inherited from SpectrumSignalParameters
-    Ptr<SpectrumSignalParameters> Copy() const override;
+  public:
     /**
      * default constructor
      */
@@ -47,22 +46,36 @@ struct BleSpectrumSignalParameters : public SpectrumSignalParameters
      * copy constructor
      */
     BleSpectrumSignalParameters(const BleSpectrumSignalParameters& p);
-    /**
-     * The packet burst being transmitted with this signal
-     */
-
-    void SetEvent(EventId event);
-    void SetChannel(uint8_t channel);
-    uint8_t GetChannel();
-    void SetBer(double ber);
-    double GetBer();
-    EventId GetEvent();
-
-    Ptr<BleAirInterfacePacket> aip;
-    uint8_t m_channel;
     
-    double m_ber;
+    // inherited from SpectrumSignalParameters
+    Ptr<SpectrumSignalParameters> Copy() const override;
+    
+    void SetEvent(EventId event);
+    /**
+     * \param channel the index of the used channel
+     */
+    void SetChannel(uint8_t channel);
+    /**
+     * \param ber the ber of the error model
+     */
+    void SetBer(double ber);
+
+    EventId GetEvent();
+    /**
+     * \return the used channel index
+     */
+    uint8_t GetChannel();
+    /**
+     * \return the ber of the received packet
+    */
+    double GetBer();
+
+    Ptr<BleAirInterfacePacket> aip; //!< the LL air interface packet being transmitted
+
+  private:
     EventId m_event;
+    uint8_t m_channel; //!< the channel used to transmit
+    double m_ber;
 };
 
 } // namespace ns3

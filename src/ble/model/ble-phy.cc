@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,32 +14,25 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Nicola Baldo <nbaldo@cttc.es>
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-phy.h"
 
+#include "ble-bb-manager.h"
+#include "ble-link-controller.h"
+#include "ble-net-device.h"
 #include "ble-spectrum-signal-parameters.h"
 
-#include <ns3/antenna-model.h>
-#include <ns3/ble-bb-manager.h>
-#include <ns3/ble-net-device.h>
-#include <ns3/double.h>
-#include <ns3/event-id.h>
-#include <ns3/log.h>
-#include <ns3/mobility-model.h>
-#include <ns3/net-device.h>
-#include <ns3/object.h>
-#include <ns3/random-variable-stream.h>
-#include <ns3/simulator.h>
-#include <ns3/spectrum-channel.h>
-#include <ns3/spectrum-model.h>
-#include <ns3/spectrum-phy.h>
-#include <ns3/spectrum-value.h>
+#include "ns3/antenna-model.h"
+#include "ns3/double.h"
+#include "ns3/log.h"
+#include "ns3/mobility-model.h"
+#include "ns3/net-device.h"
+#include "ns3/object.h"
+#include "ns3/spectrum-model.h"
+#include "ns3/spectrum-value.h"
+#include "ns3/trace-source-accessor.h"
 
 namespace ns3
 {
@@ -49,32 +42,56 @@ NS_LOG_COMPONENT_DEFINE("BlePhy");
 NS_OBJECT_ENSURE_REGISTERED(BlePhy);
 
 TypeId
-BlePhy::GetTypeId(void)
+BlePhy::GetTypeId()
 {
-    static TypeId tid = TypeId("ns3::BlePhy").SetParent<Object>().AddConstructor<BlePhy>();
+    static TypeId tid =
+        TypeId("ns3::BlePhy")
+            .SetParent<SpectrumPhy>()
+            .SetGroupName("Ble")
+            .AddConstructor<BlePhy>()
+            .AddAttribute("State",
+                          "The state of the PHY layer.",
+                          EnumValue(IDLE),
+                          MakeEnumAccessor(&BlePhy::m_currentState),
+                          MakeEnumChecker(IDLE,
+                                          "IDLE",
+                                          TX,
+                                          "TX",
+                                          TX_BUSY,
+                                          "TX_BUSY",
+                                          RX,
+                                          "RX",
+                                          RX_BUSY,
+                                          "TX_BUSY"))
+            .AddAttribute("NetDevice",
+                          "The net device connected to the PHY layer.",
+                          PointerValue(),
+                          MakePointerAccessor(&BlePhy::SetDevice, &BlePhy::GetDevice),
+                          MakePointerChecker<BleNetDevice>())
+            .AddTraceSource("MonitorSnifferRx",
+                            "Trace source simulating a BLE device in monitor mode "
+                            "sniffing all received frames",
+                            MakeTraceSourceAccessor(&BlePhy::m_phyMonitorSniffRxTrace),
+                            "ns3::BlePhy::MonitorSnifferRxTracedCallback");
     return tid;
 }
 
+TypeId
+BlePhy::GetInstanceTypeId() const
+{
+    return GetTypeId();
+}
+
 BlePhy::BlePhy()
+    : m_bandWidth(BANDWIDTH)
 {
     NS_LOG_FUNCTION(this);
-    m_currentState = IDLE;
-    m_k = 1.38e-23;
-    m_temperature = 273;
-    m_bandWidth = BANDWIDTH; // 100;
-    m_antenna = 0;
-    m_bitrate = 1000000 * 4;
-    // times 4 to allow for larger packets
-    // (necessary for ipv4 routing protocols)
-    m_mobility = 0;
+
+    m_bitrate = 1000000;
     m_channelIndex = 20;
     m_receiver = false;
-    m_channel = 0;
-    m_netDevice = 0;
     m_random = CreateObject<UniformRandomVariable>();
     m_channelSelector = CreateObject<UniformRandomVariable>();
-    m_random->SetAttribute("Min", DoubleValue(0.0));
-    m_random->SetAttribute("Max", DoubleValue(1.0));
     m_equivalentNoiseTemperature = 293;
     m_power = 0.010;
     // BLE specifications: min output power: 0.01 mW, max 10 mW
@@ -86,11 +103,15 @@ BlePhy::BlePhy()
 BlePhy::~BlePhy()
 {
     NS_LOG_FUNCTION(this);
-    m_netDevice = 0;
-    m_mobility = 0;
-    m_channel = 0;
-    m_antenna = 0;
-    m_txPsd = 0;
+
+    m_netDevice = nullptr;
+    m_mobility = nullptr;
+    m_channel = nullptr;
+    if (m_antenna)
+    {
+        m_antenna = nullptr;
+    }
+    m_txPsd = nullptr;
 }
 
 void
@@ -108,10 +129,10 @@ BlePhy::GetDevice() const
 }
 
 Ptr<BleBBManager>
-BlePhy::GetBBManager()
+BlePhy::GetBBManager() const
 {
     NS_LOG_FUNCTION(this);
-    Ptr<BleNetDevice> nd = DynamicCast<BleNetDevice>(this->GetDevice());
+    Ptr<BleNetDevice> nd = DynamicCast<BleNetDevice>(GetDevice());
     return nd->GetBBManager();
 }
 
@@ -137,7 +158,7 @@ BlePhy::SetChannel(Ptr<SpectrumChannel> c)
 }
 
 Ptr<SpectrumChannel>
-BlePhy::GetChannel()
+BlePhy::GetChannel() const
 {
     return m_channel;
 }
@@ -276,10 +297,10 @@ void
 BlePhy::EndTx(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
-    this->ChangeState(BlePhy::State::IDLE);
+    ChangeState(BlePhy::State::IDLE);
 
-    NS_ASSERT(this->GetBBManager()->GetActiveLinkManager());
-    this->GetBBManager()->GetActiveLinkManager()->HandleTxDone();
+    NS_ASSERT(GetBBManager()->GetActiveLinkManager());
+    GetBBManager()->GetActiveLinkManager()->HandleTxDone();
     NS_LOG_INFO("Packet transmission done");
     m_transmissionEnd(aip->GetBlePhyChannelPdu()->GetProtocolDataUnit());
 }
@@ -288,12 +309,11 @@ void
 BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
 {
     NS_LOG_FUNCTION(this);
-    if (this->GetState() == BlePhy::State::RX_BUSY) // m_receiver)
+    if (GetState() == BlePhy::State::RX_BUSY) // m_receiver)
     {
         NS_LOG_INFO("Receiving starts now");
         // update BER
         UpdateBer();
-        NS_LOG_FUNCTION(this);
         // do something with params
         Ptr<BleSpectrumSignalParameters> sfParams =
             DynamicCast<BleSpectrumSignalParameters>(params);
@@ -393,6 +413,7 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
     if (params->GetBer() < 1)
     {
         // no packet error
+        NotifyMonitorSniffRx(params->aip->GetProtocolDataUnit(), params->GetChannel());
         m_ReceptionEnd(params->aip->GetProtocolDataUnit(), false);
     }
     else
@@ -400,7 +421,7 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
         // packet error
         m_ReceptionEnd(params->aip->GetProtocolDataUnit(), true);
     }
-    this->ChangeState(BlePhy::State::IDLE);
+    ChangeState(BlePhy::State::IDLE);
 }
 
 BlePhy::State
@@ -474,7 +495,9 @@ BlePhy::PrepareTX(Ptr<BlePhyChannelPdu> pdu)
         SetReceiverMode(false);
         // Schedule TX on event
         Ptr<BleAirInterfacePacket> aip =
-            Create<BleAirInterfacePacket>(pdu, BleLLPacketHeader(BleAccessAddress::GetBroadcast()), LE_1M_PHY);
+            Create<BleAirInterfacePacket>(pdu,
+                                          BleLLPacketHeader(BleAccessAddress::GetBroadcast()),
+                                          LE_1M_PHY);
         Simulator::Schedule(MicroSeconds(TX_PREP_TIME), &BlePhy::StartTx, this, aip);
         // Manage battery?
         return true;
@@ -522,6 +545,8 @@ BlePhy::SetIdle()
 void
 BlePhy::UpdateBer()
 {
+    const double BOLTZMANN = 1.3803e-23; // boltzman
+    const double TEMPERATURE = 273;      // temperature
     double timeNow = Simulator::Now().GetSeconds();
     for (auto& i : m_params)
     {
@@ -533,7 +558,7 @@ BlePhy::UpdateBer()
             Ptr<SpectrumValue> noise = m_receivingPower->Copy();
             *noise -= *i->psd;
             uint32_t channel = i->GetChannel();
-            double snr = (*i->psd)[channel + 3] / ((*noise)[channel + 3] + m_k * m_temperature);
+            double snr = (*i->psd)[channel + 3] / ((*noise)[channel + 3] + BOLTZMANN * TEMPERATURE);
             // getBER
             long double berEs = m_errorModel->GetBER(snr);
             int bits = (timeNow - m_lastCheck) * m_bitrate / 4;
@@ -558,5 +583,101 @@ BlePhy::SetReceiverMode(bool receiver)
 {
     m_receiver = receiver;
 }
+
+// void
+// BlePhy::NotifyTxBegin(WifiConstPsduMap psdus, double txPowerW)
+// {
+//     if (!m_phyTxBeginTrace.IsEmpty())
+//     {
+//         for (const auto& psdu : psdus)
+//         {
+//             for (auto& mpdu : *PeekPointer(psdu.second))
+//             {
+//                 m_phyTxBeginTrace(mpdu->GetProtocolDataUnit(), txPowerW);
+//             }
+//         }
+//     }
+// }
+
+// void
+// BlePhy::NotifyTxEnd(WifiConstPsduMap psdus)
+// {
+//     if (!m_phyTxEndTrace.IsEmpty())
+//     {
+//         for (const auto& psdu : psdus)
+//         {
+//             for (auto& mpdu : *PeekPointer(psdu.second))
+//             {
+//                 m_phyTxEndTrace(mpdu->GetProtocolDataUnit());
+//             }
+//         }
+//     }
+// }
+
+// void
+// BlePhy::NotifyTxDrop(Ptr<const WifiPsdu> psdu)
+// {
+//     if (!m_phyTxDropTrace.IsEmpty())
+//     {
+//         for (auto& mpdu : *PeekPointer(psdu))
+//         {
+//             m_phyTxDropTrace(mpdu->GetProtocolDataUnit());
+//         }
+//     }
+// }
+
+// void
+// BlePhy::NotifyRxBegin(Ptr<const WifiPsdu> psdu, const RxPowerWattPerChannelBand& rxPowersW)
+// {
+//     if (psdu && !m_phyRxBeginTrace.IsEmpty())
+//     {
+//         for (auto& mpdu : *PeekPointer(psdu))
+//         {
+//             m_phyRxBeginTrace(mpdu->GetProtocolDataUnit(), rxPowersW);
+//         }
+//     }
+// }
+
+// void
+// BlePhy::NotifyRxEnd(Ptr<const WifiPsdu> psdu)
+// {
+//     if (psdu && !m_phyRxEndTrace.IsEmpty())
+//     {
+//         for (auto& mpdu : *PeekPointer(psdu))
+//         {
+//             m_phyRxEndTrace(mpdu->GetProtocolDataUnit());
+//         }
+//     }
+// }
+
+// void
+// BlePhy::NotifyRxDrop(Ptr<const WifiPsdu> psdu, WifiPhyRxfailureReason reason)
+// {
+//     if (psdu && !m_phyRxDropTrace.IsEmpty())
+//     {
+//         for (auto& mpdu : *PeekPointer(psdu))
+//         {
+//             m_phyRxDropTrace(mpdu->GetProtocolDataUnit(), reason);
+//         }
+//     }
+// }
+
+void
+BlePhy::NotifyMonitorSniffRx(Ptr<const Packet> packet, uint8_t channel)
+{
+    if (!m_phyMonitorSniffRxTrace.IsEmpty())
+    {
+        m_phyMonitorSniffRxTrace(packet, channel);
+    }
+}
+
+// void
+// BlePhy::NotifyMonitorSniffTx(Ptr<const Packet> packet, uint8_t channel)
+// {
+//     if (!m_phyMonitorSniffTxTrace.IsEmpty())
+//     {
+//         m_phyMonitorSniffTxTrace(packet, channel);
+//     }
+// }
 
 } // namespace ns3

@@ -23,11 +23,11 @@
 
 #include "ns3/attribute.h"
 #include "ns3/ble-module.h"
+#include "ns3/ble-phy.h"
+#include "ns3/callback.h"
 #include "ns3/nordic-ble-header.h"
 #include "ns3/object-factory.h"
 #include <ns3/application-container.h>
-#include <ns3/ble-phy.h>
-#include <ns3/callback.h>
 #include <ns3/generic-phy.h>
 #include <ns3/node-container.h>
 #include <ns3/trace-helper.h>
@@ -204,8 +204,11 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
      *
      * \param file the pcap file wrapper
      * \param packet the packet
+     * \param channel the used channel index
      */
-    static void PcapSniffBle(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet);
+    static void PcapSniffRxEvent(Ptr<PcapFileWrapper> file,
+                                 Ptr<const Packet> packet,
+                                 uint8_t channel);
 
   private:
     /**

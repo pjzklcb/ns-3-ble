@@ -86,8 +86,6 @@ class BleLinkManager : public Object
     BleLinkManager();
     ~BleLinkManager();
 
-    void DoDispose();
-
     static TypeId GetTypeId();
 
     void SetState(State state);
@@ -217,6 +215,8 @@ class BleLinkManager : public Object
     void SetMaxAdvSleep(uint16_t max_counter);
     void SetAdvCollisionAvoidance(bool collAvoid);
 
+    void DoDispose();
+    
   private:
     // This is false as long as no transmit window has past
     // sinds last connection establishment. This value is

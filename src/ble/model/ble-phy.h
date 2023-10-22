@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2009 CTTC
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,24 +14,23 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Nicola Baldo <nbaldo@cttc.es>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_PHY_H
 #define BLE_PHY_H
 
+#include "ble-air-interface-packet.h"
 #include "ble-error-model.h"
 #include "ble-spectrum-signal-parameters.h"
-#include "ble-air-interface-packet.h"
+#include "constants.h"
 
-#include <ns3/event-id.h>
-#include <ns3/nstime.h>
-#include <ns3/object.h>
+#include "ns3/event-id.h"
+#include "ns3/nstime.h"
 #include "ns3/packet.h"
-#include <ns3/random-variable-stream.h>
-#include <ns3/spectrum-channel.h>
-#include <ns3/spectrum-phy.h>
+#include "ns3/random-variable-stream.h"
+#include "ns3/spectrum-channel.h"
+#include "ns3/spectrum-phy.h"
 
 namespace ns3
 {
@@ -54,14 +53,16 @@ struct SpectrumSignalParameters;
 class BleBBManager;
 
 /**
- * \ingroup spectrum
- *
- * Abstract base class for Spectrum-aware PHY layers
+ * \brief BLE PHY layer model
+ * \ingroup ble
  *
  */
 class BlePhy : public SpectrumPhy
 {
   public:
+    static TypeId GetTypeId();
+    TypeId GetInstanceTypeId() const override;
+
     BlePhy();
     ~BlePhy();
 
@@ -77,50 +78,53 @@ class BlePhy : public SpectrumPhy
         RX_BUSY
     };
 
-    static TypeId GetTypeId(void);
-
     /**
-     * set the associated NetDevice instance
+     * Set the associated NetDevice
      *
-     * @param d the NetDevice instance
+     * \param d the NetDevice
      */
     void SetDevice(Ptr<NetDevice> d);
-
-    /**
-     * get the associated NetDevice instance
-     *
-     * @return a Ptr to the associated NetDevice instance
-     */
-    Ptr<NetDevice> GetDevice() const;
-    Ptr<BleBBManager> GetBBManager();
-
     /**
      * Set the mobility model associated with this device.
      *
-     * @param m the mobility model
+     * \param m the mobility model
      */
     void SetMobility(Ptr<MobilityModel> m);
-
-    /**
-     * get the associated MobilityModel instance
-     *
-     * @return a Ptr to the associated MobilityModel instance
-     */
-    Ptr<MobilityModel> GetMobility() const;
-
     /**
      * Set the channel attached to this device.
      *
-     * @param c the channel
+     * \param c the channel
      */
     void SetChannel(Ptr<SpectrumChannel> c);
-    Ptr<SpectrumChannel> GetChannel();
 
     /**
+     * Get the associated NetDevice
      *
-     * @return returns the SpectrumModel that this SpectrumPhy expects to be used
-     * for all SpectrumValues that are passed to StartRx. If 0 is
-     * returned, it means that any model will be accepted.
+     * \return the associated NetDevice
+     */
+    Ptr<NetDevice> GetDevice() const;
+    /**
+     * Get the associated baseband manager
+     *
+     * \return the associated baseband manager
+     */
+    Ptr<BleBBManager> GetBBManager() const;
+    /**
+     * Get the associated MobilityModel
+     *
+     * \return the associated MobilityModel
+     */
+    Ptr<MobilityModel> GetMobility() const;
+    /**
+     * Get the used channel
+     *
+     * \return the used channel
+     */
+    Ptr<SpectrumChannel> GetChannel() const;
+
+    /**
+     * \return the SpectrumModel that this SpectrumPhy expects to be used for all SpectrumValues
+     * that are passed to StartRx. If 0 is returned, it means that any model will be accepted.
      */
     Ptr<const SpectrumModel> GetRxSpectrumModel() const;
     void SetRxSpectrumModel(Ptr<const SpectrumModel> model);
@@ -128,16 +132,16 @@ class BlePhy : public SpectrumPhy
     /**
      * Set the Tx power spectrum by setting channel and power
      *
-     * @param channeloffset number of channel used
-     * @param power total radiated power
+     * \param channeloffset number of channel used
+     * \param power total radiated power
      */
     void InitTxPowerSpectralDensity(uint8_t channeloffset, double power);
     void SetTxPowerSpectralDensity(uint8_t channeloffset, double power);
 
     /**
-     * get the AntennaModel used by the NetDevice for reception
+     * Get the AntennaModel used by the NetDevice for reception
      *
-     * @return a Ptr to the AntennaModel used by the NetDevice for reception
+     * \return the AntennaModel used by the NetDevice for reception
      */
     Ptr<Object> GetAntenna() const;
     void SetAntenna(Ptr<AntennaModel> a);
@@ -145,18 +149,18 @@ class BlePhy : public SpectrumPhy
     /**
      * Notify the SpectrumPhy instance of an incoming signal
      *
-     * @param params the parameters of the signals being received
+     * \param params the parameters of the signals being received
      */
     void StartRx(Ptr<SpectrumSignalParameters> params);
 
     /**
      * Verify if packet is correctly received.
      *
-     * @param params the parameters of the signals being received
+     * \param params the parameters of the signals being received
      */
     void EndRx(Ptr<BleSpectrumSignalParameters> params);
     void EndNoise(Ptr<SpectrumValue> sv);
-    
+
     /**
      *
      */
@@ -202,31 +206,106 @@ class BlePhy : public SpectrumPhy
 
     bool SetIdle(); // Return to the IDLE state and turn transceiver off
 
+    // /**
+    //  * Public method used to fire a PhyTxBegin trace.
+    //  * Implemented for encapsulation purposes.
+    //  *
+    //  * \param psdus the PSDUs being transmitted (only one unless DL MU transmission)
+    //  * \param txPowerW the transmit power in Watts
+    //  */
+    // void NotifyTxBegin(WifiConstPsduMap psdus, double txPowerW);
+    // /**
+    //  * Public method used to fire a PhyTxEnd trace.
+    //  * Implemented for encapsulation purposes.
+    //  *
+    //  * \param psdus the PSDUs being transmitted (only one unless DL MU transmission)
+    //  */
+    // void NotifyTxEnd(WifiConstPsduMap psdus);
+    // /**
+    //  * Public method used to fire a PhyTxDrop trace.
+    //  * Implemented for encapsulation purposes.
+    //  *
+    //  * \param psdu the PSDU being transmitted
+    //  */
+    // void NotifyTxDrop(Ptr<const WifiPsdu> psdu);
+    // /**
+    //  * Public method used to fire a PhyRxBegin trace.
+    //  * Implemented for encapsulation purposes.
+    //  *
+    //  * \param psdu the PSDU being transmitted
+    //  * \param rxPowersW the receive power per channel band in Watts
+    //  */
+    // void NotifyRxBegin(Ptr<const WifiPsdu> psdu, const RxPowerWattPerChannelBand& rxPowersW);
+    // /**
+    //  * Public method used to fire a PhyRxEnd trace.
+    //  * Implemented for encapsulation purposes.
+    //  *
+    //  * \param psdu the PSDU being transmitted
+    //  */
+    // void NotifyRxEnd(Ptr<const WifiPsdu> psdu);
+    // /**
+    //  * Public method used to fire a PhyRxDrop trace.
+    //  * Implemented for encapsulation purposes.
+    //  *
+    //  * \param psdu the PSDU being transmitted
+    //  * \param reason the reason the packet was dropped
+    //  */
+    // void NotifyRxDrop(Ptr<const WifiPsdu> psdu, WifiPhyRxfailureReason reason);
+    /**
+     * Public method used to fire a MonitorSniffer trace for a BLE LL packet being received.
+     * Implemented for encapsulation purposes.
+     *
+     * \param packet the BLE Packet except the preamble being received
+     * \param channel the used channel
+     */
+    void NotifyMonitorSniffRx(Ptr<const Packet> packet, uint8_t channel);
+
+    /**
+     * TracedCallback signature for monitor mode receive events.
+     *
+     * \param packet the BLE Packet except the preamble being received
+     * \param channel the used channel
+     */
+    typedef void (*MonitorSnifferRxTracedCallback)(Ptr<const Packet> packet, uint8_t channel);
+
   private:
-    Ptr<NetDevice> m_netDevice;     // upper layer
-    Ptr<MobilityModel> m_mobility;  // position
-    Ptr<SpectrumChannel> m_channel; // channel to transmit on
-    Ptr<SpectrumValue> m_txPsd;     // Current transmit psd
-    Ptr<AntennaModel> m_antenna;    // antenna to be used
-    bool m_receiver;                // whether or not this physical layer
-                                    // is a sender or receiver
-                                    // (only monodirectional traffic)
-    double m_k;                     // boltzman
-    double m_temperature;           // noise temperature
-    double m_bandWidth;             // bandwith
-    double m_bitrate;               // bitrate
-    double m_power;                 // power of transmission
-    uint8_t m_channelIndex;         // channel to transmit on
-    double m_bitErrors[40];         // biterrors collected
+    /**
+     * Create spectrumValues for BLE signal
+     *
+     * \param channeloffset tells system where signal is situated in spectrum
+     * \param power tells system how strong the signal is (in W)
+     *
+     * \return spectrum value for BLE signal
+     */
+    void CreateTxPowerSpectralDensity(uint32_t channeloffset, double power);
+
+    /**
+     * Update the BER for all receiving transmissions based on latest information
+     */
+    void UpdateBer();
+
+    Ptr<NetDevice> m_netDevice;                 // upper layer
+    Ptr<MobilityModel> m_mobility;              // position
+    Ptr<SpectrumChannel> m_channel;             // channel to transmit on
+    Ptr<SpectrumValue> m_txPsd;                 // Current transmit psd
+    Ptr<AntennaModel> m_antenna;                // antenna to be used
+    bool m_receiver;                            // whether or not this physical layer
+                                                // is a sender or receiver
+                                                // (only monodirectional traffic)
+    double m_bandWidth;                         // bandwith
+    double m_bitrate;                           // bitrate
+    double m_power;                             // power of transmission
+    uint8_t m_channelIndex;                     // channel to transmit on
+    double m_bitErrors[40];                     // biterrors collected
     std::vector<Ptr<BleSpectrumSignalParameters>> m_params;
     // all transmissions that are happening at the moment
-    EventId m_events[40];                // current receiving events for sending
-    double m_lastCheck;                  // last time check
-    double m_equivalentNoiseTemperature; // noise temperature
-    Ptr<SpectrumValue> m_receivingPower; // all the power at the receiving antenna
-    Ptr<BleErrorModel> m_errorModel;     // error model for this device
-    Ptr<UniformRandomVariable> m_random; // determines whether received package
-                                         // is lost are not
+    EventId m_events[40];                         // current receiving events for sending
+    double m_lastCheck;                           // last time check
+    double m_equivalentNoiseTemperature;          // noise temperature
+    Ptr<SpectrumValue> m_receivingPower;          // all the power at the receiving antenna
+    Ptr<BleErrorModel> m_errorModel;              // error model for this device
+    Ptr<UniformRandomVariable> m_random;          // determines whether received package
+                                                  // is lost are not
     Ptr<UniformRandomVariable> m_channelSelector; // selects the channel
     // callbackfunctions
     Callback<void, Ptr<const Packet>> m_transmissionEnd;
@@ -236,20 +315,9 @@ class BlePhy : public SpectrumPhy
 
     BlePhy::State m_currentState;
 
-    /**
-     * Create spectrumValues for BLE signal
-     *
-     * @param channeloffset tells system where signal is situated in spectrum
-     * @param power tells system how strong the signal is (in W)
-     *
-     * @return spectrum value for BLE signal
-     */
-    void CreateTxPowerSpectralDensity(uint32_t channeloffset, double power);
-
-    /**
-     * Update the BER for all receiving transmissions based on latest information
-     */
-    void UpdateBer(void);
+    TracedCallback<Ptr<const Packet>, uint8_t>
+        m_phyMonitorSniffRxTrace; //!< Trace source simulating a BLE device in monitor mode sniffing
+                                  //!< all received frames
 };
 
 } // namespace ns3

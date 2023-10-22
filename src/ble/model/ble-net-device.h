@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_NET_DEVICE_H
@@ -23,9 +22,9 @@
 
 #include "constants.h"
 
+#include "ns3/ble-access-address.h"
 #include "ns3/event-id.h"
 #include "ns3/generic-phy.h"
-#include "ns3/ble-access-address.h"
 #include "ns3/net-device.h"
 #include "ns3/nstime.h"
 #include "ns3/packet.h"
@@ -90,20 +89,16 @@ class BleNetDevice : public NetDevice
      */
     void SetPhy(Ptr<BlePhy> phy);
     /**
-     * \param bbManager the BroadBand manager to use.
+     * \param bbManager the BaseBand manager to use.
      */
     void SetBBManager(Ptr<BleBBManager> bbManager);
-    /**
-     * \param linkManager the link manager to use.
-     */
-    void SetLinkManager(Ptr<BleLinkManager> linkManager);
     /**
      * \param linkController the link controller to use.
      */
     void SetLinkController(Ptr<BleLinkController> linkController);
 
     /**
-     * \returns the queue we are currently using.
+     * \returns the queue storing the packet to be transmitted.
      */
     Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue() const;
     /**
@@ -111,13 +106,9 @@ class BleNetDevice : public NetDevice
      */
     Ptr<BlePhy> GetPhy() const;
     /**
-     * \return the BroadBand manager we are currently using.
+     * \return the BaseBand manager we are currently using.
      */
     Ptr<BleBBManager> GetBBManager() const;
-    /**
-     * \return the link manager we are currently using.
-     */
-    Ptr<BleLinkManager> GetLinkManager() const;
     /**
      * \return the link controller we are currently using.
      */
@@ -153,9 +144,9 @@ class BleNetDevice : public NetDevice
     /**
      * set the callback used to instruct the lower layer to start a TX
      *
-     * \param c The generic start of phy message
+     * \param cb The generic start of phy message
      */
-    void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback c);
+    void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
     void SetIfIndex(const uint32_t index) override;
     uint32_t GetIfIndex() const override;
@@ -165,7 +156,7 @@ class BleNetDevice : public NetDevice
     bool SetMtu(uint16_t mtu) override;
     uint16_t GetMtu() const override;
     bool IsLinkUp() const override;
-    void AddLinkChangeCallback(Callback<void> callback) override;
+    void AddLinkChangeCallback(Callback<void> cb) override;
     bool IsBroadcast() const override;
     Address GetBroadcast() const override;
     bool IsMulticast() const override;
@@ -189,26 +180,34 @@ class BleNetDevice : public NetDevice
     void DoDispose() override;
     void DoInitialize() override;
 
+    /**
+     * Complete the configuration of this BLE device by
+     * connecting all lower components (e.g. BBManager, LinkController) together.
+     */
+    void CompleteConfig();
+
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for packets to send
     Ptr<Node> m_node;                             //!< node of this netdevice
-    BleAccessAddress m_address;                       //!< address of this device
-    Ipv4Address m_ip_address;                     //!< address of this device
+    BleAccessAddress m_address;                   //!< address of this device
 
     uint32_t m_ifIndex; //!< indexnumber of the interface
     uint32_t m_mtu;     //!< maximal amount of bytes to transmit
     bool m_linkUp;      //!< tells if the link is up
 
     Ptr<BlePhy> m_phy;                       //!< physical layer of this device associated objects
-    Ptr<BleBBManager> m_bbManager;           //<! the BroadBand manager associated to this device.
-    Ptr<BleLinkManager> m_linkManager;       //<! the link manager associated to this device.
-    Ptr<BleLinkController> m_linkController; //<! the link controller associated to this device.
+    Ptr<BleBBManager> m_bbManager;           //!< the BaseBand manager associated to this device.
+    Ptr<BleLinkController> m_linkController; //!< the link controller associated to this device.
+    bool m_configComplete;                   //!< configuration complete
 
     // traceback functions
-    TracedCallback<Ptr<const Packet>> m_llTxTrace;
+    TracedCallback<Ptr<const Packet>> m_llTxTrace; //!< Trace source indicating a packet has arrived
+                                                   //!< for transmission by this device
     TracedCallback<Ptr<const Packet>> m_llTxDropTrace;
     TracedCallback<Ptr<const Packet>> m_llPromiscRxTrace;
     TracedCallback<Ptr<const Packet>> m_llRxTrace;
-    TracedCallback<Ptr<const Packet>> m_llMonitorSniffRxTrace;
+    TracedCallback<Ptr<const Packet>, uint8_t>
+        m_llMonitorSniffRxTrace; //!< Trace source simulating a BLE device in monitor mode sniffing
+                                 //!< all received frames
     TracedCallback<Ptr<const Packet>> m_llRxErrorTrace;
     TracedCallback<Ptr<const BleNetDevice>> m_llTxWindowSkipped;
 

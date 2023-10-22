@@ -62,10 +62,10 @@ BleSpectrumSignalParameters::Copy() const
     return Create<BleSpectrumSignalParameters>(*this);
 }
 
-uint8_t
-BleSpectrumSignalParameters::GetChannel()
+void
+BleSpectrumSignalParameters::SetEvent(EventId event)
 {
-    return m_channel;
+    m_event = event;
 }
 
 void
@@ -80,21 +80,22 @@ BleSpectrumSignalParameters::SetBer(double ber)
     m_ber = ber;
 }
 
+EventId
+BleSpectrumSignalParameters::GetEvent()
+{
+    return m_event;
+}
+
+uint8_t
+BleSpectrumSignalParameters::GetChannel()
+{
+    return m_channel;
+}
+
 double
 BleSpectrumSignalParameters::GetBer()
 {
     return m_ber;
 }
 
-void
-BleSpectrumSignalParameters::SetEvent(EventId event)
-{
-    m_event = event;
-}
-
-EventId
-BleSpectrumSignalParameters::GetEvent()
-{
-    return m_event;
-}
 } // namespace ns3
