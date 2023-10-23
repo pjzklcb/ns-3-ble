@@ -35,13 +35,13 @@ NS_LOG_COMPONENT_DEFINE("BleLinkController");
 NS_OBJECT_ENSURE_REGISTERED(BleLinkController);
 
 TypeId
-BleLinkController::GetTypeId(void)
+BleLinkController::GetTypeId()
 {
     static TypeId tid =
         TypeId("ns3::BleLinkController")
             .SetParent<Object>()
-            .AddConstructor<BleLinkController>()
             .SetGroupName("Ble")
+            .AddConstructor<BleLinkController>()
             .AddTraceSource("MacTx",
                             "Trace source indicating a packet has arrived "
                             "for transmission by this device",
@@ -51,10 +51,9 @@ BleLinkController::GetTypeId(void)
 }
 
 BleLinkController::BleLinkController()
+    : m_retransmissionCount(0)
 {
     NS_LOG_FUNCTION(this);
-    m_currentPkt = 0;
-    retransmissionCount = 0;
 }
 
 BleLinkController::~BleLinkController()
@@ -63,12 +62,14 @@ BleLinkController::~BleLinkController()
 }
 
 void
-BleLinkController::DoDispose(void)
+BleLinkController::DoDispose()
 {
     NS_LOG_FUNCTION(this);
-    m_netDevice = 0;
-    m_currentPkt = 0;
-    retransmissionCount = 0;
+    if (m_netDevice)
+    {
+        m_netDevice = nullptr;
+    }
+    m_currentPkt = nullptr;
 }
 
 /***********************
@@ -82,7 +83,7 @@ BleLinkController::SetNetDevice(Ptr<BleNetDevice> netDevice)
 }
 
 Ptr<BleNetDevice>
-BleLinkController::GetNetDevice()
+BleLinkController::GetNetDevice() const
 {
     return m_netDevice;
 }
@@ -90,62 +91,62 @@ BleLinkController::GetNetDevice()
 void
 BleLinkController::SetPhy(Ptr<BlePhy> phy)
 {
-    this->GetNetDevice()->SetPhy(phy);
+    GetNetDevice()->SetPhy(phy);
 }
 
 Ptr<BlePhy>
-BleLinkController::GetPhy()
+BleLinkController::GetPhy() const
 {
-    return this->GetNetDevice()->GetPhy();
+    return GetNetDevice()->GetPhy();
 }
 
 void
 BleLinkController::SetBBManager(Ptr<BleBBManager> bbManager)
 {
-    this->GetNetDevice()->SetBBManager(bbManager);
+    GetNetDevice()->SetBBManager(bbManager);
 }
 
 Ptr<BleBBManager>
-BleLinkController::GetBBManager()
+BleLinkController::GetBBManager() const
 {
-    return this->GetNetDevice()->GetBBManager();
+    return GetNetDevice()->GetBBManager();
 }
 
 Ptr<BlePhyChannelPdu>
-BleLinkController::GetCurrentPdu()
+BleLinkController::GetCurrentPdu() const
 {
-    return this->m_currentPkt;
+    return m_currentPkt;
 }
 
 void
-BleLinkController::SetCurrentPacket(Ptr<BlePhyChannelPdu> pdu)
+BleLinkController::SetCurrentPdu(Ptr<BlePhyChannelPdu> pdu)
 {
     NS_LOG_FUNCTION(this);
-    this->m_currentPkt = pdu;
+    m_currentPkt = pdu;
 }
 
 uint8_t
-BleLinkController::GetRetransmissionCount()
+BleLinkController::GetRetransmissionCount() const
 {
-    return this->retransmissionCount;
+    return m_retransmissionCount;
 }
 
 void
 BleLinkController::SetRetransmissionCount(uint8_t count)
 {
-    this->retransmissionCount = count;
+    m_retransmissionCount = count;
 }
 
 Time
-BleLinkController::GetStartTimePacket()
+BleLinkController::GetStartTimePacket() const
 {
-    return startTimePacket;
+    return m_startTimePacket;
 }
 
 void
 BleLinkController::SetStartTimePacket(Time time)
 {
-    startTimePacket = Time(time);
+    m_startTimePacket = Time(time);
 }
 
 void
@@ -170,7 +171,7 @@ BleLinkController::SetAllChannels(std::vector<Ptr<SpectrumChannel>> allChannels)
 }
 
 Ptr<SpectrumChannel>
-BleLinkController::GetChannelBasedOnChannelIndex(uint8_t channelIndex)
+BleLinkController::GetChannelBasedOnChannelIndex(uint8_t channelIndex) const
 {
     if (m_allChannels.size() == 0)
     {
@@ -189,28 +190,28 @@ BleLinkController::GetChannelBasedOnChannelIndex(uint8_t channelIndex)
  ******************************/
 
 void
-BleLinkController::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback c)
+BleLinkController::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb)
 {
     NS_LOG_FUNCTION(this);
-    m_phyMacTxStartCallback = c;
+    m_phyMacTxStartCallback = cb;
 }
 
 void
 BleLinkController::StartTransmissionNoArgs()
 {
     NS_LOG_FUNCTION(this);
-    NS_ASSERT(this->GetCurrentPdu());
+    NS_ASSERT(GetCurrentPdu());
 
     if (StartTransmission(GetCurrentPdu()->Copy(), false))
     {
-        retransmissionCount++;
-        m_llTxTrace(this->GetCurrentPdu());
+        m_retransmissionCount++;
+        m_llTxTrace(GetCurrentPdu());
         // Get lastSend time
-        lastSend = Simulator::Now();
+        m_lastSend = Simulator::Now();
     }
     else
     {
-        NS_LOG_FUNCTION(" Start transmission failed ");
+        NS_LOG_FUNCTION("Start transmission failed.");
     }
 }
 
@@ -301,7 +302,8 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
             // {
             if (lm->GetState() == BleLinkManager::State::SCANNER)
             {
-                // NS_LOG_INFO("Received an ADVERTISING packet, length = " << int(header.GetLength()));
+                // NS_LOG_INFO("Received an ADVERTISING packet, length = " <<
+                // int(header.GetLength()));
                 m_ackChecked(packet);
             }
             // else
@@ -359,4 +361,5 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
         }
     }
 }
+
 } // namespace ns3

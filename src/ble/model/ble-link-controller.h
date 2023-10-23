@@ -35,82 +35,152 @@
 namespace ns3
 {
 
-// Classes
-
 class BleNetDevice;
 class BleBBManager;
 class BleLinkManager;
 class BlePhy;
 
 /**
- * \ingroup ble
  * \brief Implementation for the Link Controller of the BLE protocol
- *
+ * \ingroup ble
  */
 class BleLinkController : public Object
 {
   public:
     BleLinkController();
     ~BleLinkController();
-    void DoDispose();
+    void DoDispose() override;
 
     static TypeId GetTypeId();
 
-    // Setters and getters
+    /**
+     * \param netDevice the associated net device
+     */
     void SetNetDevice(Ptr<BleNetDevice> netDevice);
-    Ptr<BleNetDevice> GetNetDevice();
+    /**
+     * \return the associated net device
+     */
+    Ptr<BleNetDevice> GetNetDevice() const;
+    /**
+     * \param phy the related BLE PHY
+     */
     void SetPhy(Ptr<BlePhy> phy);
-    Ptr<BlePhy> GetPhy();
+    /**
+     * \return the related BLE PHY
+     */
+    Ptr<BlePhy> GetPhy() const;
+    /**
+     * \param bbManager the associated baseband manager
+     */
     void SetBBManager(Ptr<BleBBManager> bbManager);
-    Ptr<BleBBManager> GetBBManager();
+    /**
+     * \return the associated baseband manager
+     */
+    Ptr<BleBBManager> GetBBManager() const;
+    /**
+     * Set the associated channels.
+     * 
+     * \param allChannels
+    */
+    void SetAllChannels(std::vector<Ptr<SpectrumChannel>> allChannels);
+    /**
+     * Return the associated channel based on the channel index.
+     * 
+     * \param channelIndex
+     * \return the corresponding channel
+    */
+    Ptr<SpectrumChannel> GetChannelBasedOnChannelIndex(uint8_t channelIndex) const;
 
-    Ptr<BlePhyChannelPdu> GetCurrentPdu();
-    void SetCurrentPacket(Ptr<BlePhyChannelPdu> packet);
-    uint8_t GetRetransmissionCount();
+    /**
+     * \param pdu the next LL Physical Channel PDU to be transmitted
+     */
+    void SetCurrentPdu(Ptr<BlePhyChannelPdu> pdu);
+    /**
+     * \return the next LL Physical Channel PDU to be transmitted
+     */
+    Ptr<BlePhyChannelPdu> GetCurrentPdu() const;
+
+    /**
+     * \param count the retransmission count
+     */
     void SetRetransmissionCount(uint8_t count);
-
-    Time GetStartTimePacket();
+    /**
+     * \return the retransmission count
+     */
+    uint8_t GetRetransmissionCount() const;
+    /**
+     * Set the time that device tried to send a packet for the first time
+     * 
+     * \param time the time of first sent packet
+     */
     void SetStartTimePacket(Time time);
-
+    /**
+     * \return the time of first sent packet
+    */
+    Time GetStartTimePacket() const;
+    
+    /**
+     * Transmit the current packet
+    */
     void StartTransmissionNoArgs();
-
+    /**
+     * Transmit the packet from the active link manager buffer
+     * 
+     * \param lm the active link manager
+    */
     void StartPacketTransmission(Ptr<BleLinkManager> lm);
+
+    /**
+     * Prepare for the reception after the transmission
+     * 
+     * \param lm the active link manager
+    */
     void PrepareForReception(Ptr<BleLinkManager> lm);
 
-    // Callback functions
-    void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback c);
-
+    /**
+     * Set the callback when the packet is correctly received.
+    */
+    void SetCheckedAckCallback(Callback<void, Ptr<Packet>> callback);
+    /**
+     * Set the callback when the packet is received wrongly.
+    */
+    void SetCheckedAckErrorCallback(Callback<void, Ptr<Packet>> callback);
+    /**
+     * Handle the received packet.
+     * 
+     * \param packet the received packet
+     * \param receptionError whether the packet is received correctly or not
+    */
     void CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError);
 
-    void SetCheckedAckCallback(Callback<void, Ptr<Packet>> callback);
-    void SetCheckedAckErrorCallback(Callback<void, Ptr<Packet>> callback);
-
-    void SetAllChannels(std::vector<Ptr<SpectrumChannel>> allChannels);
-
-    Ptr<SpectrumChannel> GetChannelBasedOnChannelIndex(uint8_t channelIndex);
+    /**
+     * Trace callback for receiving a packet.
+    */
+    void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
   private:
-    Ptr<BleNetDevice> m_netDevice; // Associated netdevice
-
-    Ptr<BlePhyChannelPdu> m_currentPkt; //!< packet that is current being transmitted
-
-    uint8_t retransmissionCount; //!< number of retransmissions of current packet
-    Time startTimePacket;        //!< time that device tried to send a
-                                 //   packet for the first time
-    Time lastSend;               //!< time at which was last transmission
-    Callback<void, Ptr<Packet>> m_ackChecked;
-    Callback<void, Ptr<Packet>> m_ackCheckedError;
-    // Traceback functions:
-    TracedCallback<Ptr<const BlePhyChannelPdu>> m_llTxTrace;
-
-    // List of callbacks to fire if the link changes state (up or down).
-    GenericPhyTxStartCallback m_phyMacTxStartCallback;
-
-    // Functions:
-
+    /**
+     * Transmit the input LL Physical Channel PDU.
+     * 
+     * \param pdu the PDU to be transmitted
+     * \param ackPacket
+     * \return true if successfully transmitted
+    */
     bool StartTransmission(Ptr<BlePhyChannelPdu> pdu, bool ackPacket);
 
-    std::vector<Ptr<SpectrumChannel>> m_allChannels;
+    Ptr<BleNetDevice> m_netDevice;      // Associated net device
+    Ptr<BlePhyChannelPdu> m_currentPkt; //!< packet that is currently being transmitted
+    uint8_t m_retransmissionCount;      //!< number of retransmissions of current packet
+    Time m_startTimePacket; //!< time that device tried to send a packet for the first time
+    Time m_lastSend;        //!< time at which was last transmission
+    std::vector<Ptr<SpectrumChannel>> m_allChannels; //!< associated channels
+
+    Callback<void, Ptr<Packet>> m_ackChecked;      //!< callback if packet received correcly
+    Callback<void, Ptr<Packet>> m_ackCheckedError; //!< callback if packet received wrongly
+    GenericPhyTxStartCallback
+        m_phyMacTxStartCallback; //!< callback to fire if the link changes state (up or down)
+
+    TracedCallback<Ptr<const BlePhyChannelPdu>> m_llTxTrace; //!< Trace Callback function
 };
 
 } // namespace ns3
