@@ -58,7 +58,8 @@ BleLinkManager::BleLinkManager()
       m_onePacketSend(false),
       m_keepAliveActive(true),
       m_lastUnmappedChannelIndex(0),
-      m_hopIncrement(1)
+      m_hopIncrement(1),
+      m_advChannelIndex(37)
 {
     NS_LOG_FUNCTION(this);
 
@@ -436,7 +437,7 @@ BleLinkManager::GetPeerHasMoreData() const
 }
 
 Ptr<DropTailQueue<BleQueueDiscItem>>
-BleLinkManager::GetQueue()
+BleLinkManager::GetQueue() const
 {
     NS_LOG_FUNCTION(this);
     NS_ASSERT(m_queue);
@@ -628,7 +629,7 @@ BleLinkManager::SendNextPdu()
                              "Packets left in the queue: "
                              << m_queue->GetCurrentSize());
                 Ptr<Packet> packet = item->GetPacket();
-                BleAccessAddress accessAddress = BleAccessAddress::ConvertFrom(item->GetAddress());
+                BleAccessAddress accessAddress = BleAccessAddress::GetBroadcast();
 
                 BleLinkLayerHeader header;
                 if (GetState() == ADVERTISER)
@@ -687,7 +688,7 @@ BleLinkManager::SendNextPdu()
         if (GetCurrentPdu())
         {
             Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
-                                   GetBBManager()->GetLinkController(),
+                                   m_bbManager->GetLinkController(),
                                    this);
         }
         if (GetState() == ADVERTISER)
@@ -698,29 +699,68 @@ BleLinkManager::SendNextPdu()
     else
     {
         //  NS_LOG_INFO("No Time left inside this window");
-        GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
+        m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
 
-        GetBBManager()->SetActiveLinkManager(0);
+        m_bbManager->SetActiveLinkManager(0);
     }
+}
+
+void
+BleLinkManager::SendAdvPdu()
+{
+    NS_LOG_FUNCTION(this);
+
+    m_bbManager->SetActiveLinkManager(nullptr);
+    m_bbManager->SetActiveLinkManager(this);
+
+    if (!m_queue->IsEmpty())
+    {
+        SetState(ADVERTISER);
+        Ptr<BleQueueDiscItem> item = m_queue->Dequeue();
+        Ptr<Packet> packet = item->GetPacket();
+
+        BleLinkLayerHeader header;
+        header = BleLinkLayerHeader(ADVERTISING);
+        header.SetPduType(ADV_IND);
+        header.SetLength(packet->GetSize());
+        SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
+    }
+
+    if (GetCurrentPdu())
+    {
+        Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
+                               m_bbManager->GetLinkController(),
+                               this);
+    }
+    if (GetState() == ADVERTISER)
+    {
+        SetState(SCANNER);
+    }
+
+    // Advertising channel is 37, 38, 39
+    m_bbManager->GetPhy()->SetChannelIndex(m_advChannelIndex);
+    m_bbManager->GetPhy()->SetChannel(
+        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(m_advChannelIndex++));
+    m_advChannelIndex = (m_advChannelIndex > 39) ? 37 : m_advChannelIndex;
 }
 
 void
 BleLinkManager::HandleTxDone()
 {
     NS_LOG_FUNCTION(this);
-    this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
+    m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
     this->SetCurrentPdu(0);
     Time currentTime = Simulator::Now();
     if (IsInsideLastTxWindow(currentTime) && GetPeerHasMoreData())
     {
         Simulator::Schedule(MicroSeconds(T_IFS),
                             &BleLinkController::PrepareForReception,
-                            this->GetBBManager()->GetLinkController(),
+                            m_bbManager->GetLinkController(),
                             this);
     }
     else
     {
-        this->GetBBManager()->SetActiveLinkManager(0);
+        m_bbManager->SetActiveLinkManager(0);
     }
 }
 
@@ -742,11 +782,11 @@ BleLinkManager::StartTxWindow()
     NS_LOG_FUNCTION(this);
     if (!GetBBManager()->GetActiveLinkManager())
     {
-        this->GetBBManager()->SetActiveLinkManager(this);
+        m_bbManager->SetActiveLinkManager(this);
 
         NS_LOG_INFO(this << " Start of a TransmitWindow, my Role = " << m_expectedRole
                          << " my state = " << GetState() << " my link = "
-                         << this->GetAssociatedLink() << " this BBM = " << this->GetBBManager());
+                         << this->GetAssociatedLink() << " this BBM = " << m_bbManager);
 
         SetLastTxWindowTime(Simulator::Now());
         m_endOfCurrentWindow = Simulator::Schedule(m_associatedLink->GetTxWindowSize(),
@@ -766,7 +806,7 @@ BleLinkManager::StartTxWindow()
         else if (m_expectedRole == SLAVE_ROLE)
         {
             Simulator::ScheduleNow(&BleLinkController::PrepareForReception,
-                                   this->GetBBManager()->GetLinkController(),
+                                   m_bbManager->GetLinkController(),
                                    this);
         }
         else if (m_expectedRole == CONNECTIONLESS_ROLE)
@@ -784,7 +824,7 @@ BleLinkManager::StartTxWindow()
                 else
                 {
                     Simulator::ScheduleNow(&BleLinkController::PrepareForReception,
-                                           this->GetBBManager()->GetLinkController(),
+                                           m_bbManager->GetLinkController(),
                                            this);
                 }
                 if (m_advSleepCounter == m_advSleepMax)
@@ -810,22 +850,20 @@ BleLinkManager::StartTxWindow()
     }
     else
     {
-        NS_LOG_INFO(this << " The BB manager " << this->GetBBManager()
+        NS_LOG_INFO(this << " The BB manager " << m_bbManager
                          << " is busy, this tx window will be skipped,  my link = "
                          << this->GetAssociatedLink()
-                         << " Active LM = " << this->GetBBManager()->GetActiveLinkManager()
-                         << " current PHY state = " << this->GetBBManager()->GetPhyState());
-        NS_ASSERT(this->GetBBManager()->GetActiveLinkManager() != this);
-        NS_ASSERT(this->GetBBManager()->GetActiveLinkManager()->GetBBManager() ==
-                  this->GetBBManager());
+                         << " Active LM = " << m_bbManager->GetActiveLinkManager()
+                         << " current PHY state = " << m_bbManager->GetPhyState());
+        NS_ASSERT(m_bbManager->GetActiveLinkManager() != this);
+        NS_ASSERT(m_bbManager->GetActiveLinkManager()->GetBBManager() == m_bbManager);
 
         // This can be false only if the active link manager
         // is transmitting outside tx window
-        NS_ASSERT(
-            this->GetBBManager()->GetActiveLinkManager()->IsInsideLastTxWindow(Simulator::Now()));
+        NS_ASSERT(m_bbManager->GetActiveLinkManager()->IsInsideLastTxWindow(Simulator::Now()));
 
         // Callback management
-        this->GetBBManager()->GetNetDevice()->NotifyTxWindowSkipped();
+        m_bbManager->GetNetDevice()->NotifyTxWindowSkipped();
 
         SetLastTxWindowTime(Simulator::Now());
         PrepareNextTxWindow();
@@ -839,7 +877,7 @@ BleLinkManager::EndTxWindow()
     NS_LOG_FUNCTION(this);
 
     NS_LOG_INFO(this << " End of a TransmitWindow, my Role = " << m_expectedRole << " my link = "
-                     << this->GetAssociatedLink() << " this BBM = " << this->GetBBManager());
+                     << this->GetAssociatedLink() << " this BBM = " << m_bbManager);
 
     NS_LOG_INFO("End of a TransmitWindow");
     // set phy in standby mode after current TX / RX event is done,
@@ -847,33 +885,33 @@ BleLinkManager::EndTxWindow()
     // schedule next tx window
     if (!GetBBManager()->GetActiveLinkManager())
     {
-        this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
+        m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
     }
     else if (this->m_expectedRole == CONNECTIONLESS_ROLE)
     {
-        this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
-        this->GetBBManager()->SetActiveLinkManager(0);
+        m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
+        m_bbManager->SetActiveLinkManager(0);
         this->SetState(SCANNER);
     }
-    else if (this->GetBBManager()->GetActiveLinkManager() == this)
+    else if (m_bbManager->GetActiveLinkManager() == this)
     {
-        if (this->GetBBManager()->GetPhy()->GetState() == BlePhy::State::RX)
+        if (m_bbManager->GetPhy()->GetState() == BlePhy::State::RX)
         {
             // BB manager is prepared to receive packet,
             // but no packet will be comming
-            this->GetBBManager()->GetPhy()->ChangeState(BlePhy::State::IDLE);
-            this->GetBBManager()->SetActiveLinkManager(0);
+            m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
+            m_bbManager->SetActiveLinkManager(0);
 
             NS_LOG_INFO(" TXWindow closed, I was still in receive mode");
         }
-        else if (this->GetBBManager()->GetPhyState() == BlePhy::State::IDLE)
+        else if (m_bbManager->GetPhyState() == BlePhy::State::IDLE)
         {
-            this->GetBBManager()->SetActiveLinkManager(0);
+            m_bbManager->SetActiveLinkManager(0);
         }
         else
         {
             NS_LOG_WARN(" End of transmitwindow, but still busy, PHY state = "
-                        << this->GetBBManager()->GetPhyState());
+                        << m_bbManager->GetPhyState());
         }
     }
 }
@@ -917,10 +955,9 @@ BleLinkManager::ManageChannelSelection()
     m_lastUnmappedChannelIndex = m_unmappedChannelIndex;
 
     // Make sure PHY listens / sends on this channel
-    this->GetBBManager()->GetPhy()->SetChannel(
-        this->GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(
-            m_dataChannelIndex));
-    this->GetBBManager()->GetPhy()->SetChannelIndex(m_dataChannelIndex);
+    m_bbManager->GetPhy()->SetChannel(
+        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(m_dataChannelIndex));
+    m_bbManager->GetPhy()->SetChannelIndex(m_dataChannelIndex);
     NS_LOG_INFO(this << " Current Channel Index is : " << int(m_dataChannelIndex));
 }
 } // namespace ns3

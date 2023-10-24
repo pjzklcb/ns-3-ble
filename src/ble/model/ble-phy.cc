@@ -68,6 +68,11 @@ BlePhy::GetTypeId()
                           PointerValue(),
                           MakePointerAccessor(&BlePhy::SetDevice, &BlePhy::GetDevice),
                           MakePointerChecker<BleNetDevice>())
+            .AddTraceSource("MonitorSnifferTx",
+                            "Trace source simulating a BLE device in monitor mode "
+                            "sniffing all transmitted frames",
+                            MakeTraceSourceAccessor(&BlePhy::m_phyMonitorSniffTxTrace),
+                            "ns3::BlePhy::MonitorSnifferRxTracedCallback")
             .AddTraceSource("MonitorSnifferRx",
                             "Trace source simulating a BLE device in monitor mode "
                             "sniffing all received frames",
@@ -286,7 +291,7 @@ BlePhy::StartTx(Ptr<BleAirInterfacePacket> aip)
         txParams->SetChannel(m_channelIndex);
         NS_ASSERT(m_channel);
         m_channel->StartTx(txParams);
-        Simulator::Schedule(txParams->duration, &BlePhy::EndTx, this, aip->Copy());
+        Simulator::Schedule(txParams->duration, &BlePhy::EndTx, this, txParams);
         NS_LOG_INFO("EndTx event scheduled in: " << txParams->duration);
         return true;
     }
@@ -294,7 +299,7 @@ BlePhy::StartTx(Ptr<BleAirInterfacePacket> aip)
 }
 
 void
-BlePhy::EndTx(Ptr<BleAirInterfacePacket> aip)
+BlePhy::EndTx(Ptr<BleSpectrumSignalParameters> params)
 {
     NS_LOG_FUNCTION(this);
     ChangeState(BlePhy::State::IDLE);
@@ -302,7 +307,8 @@ BlePhy::EndTx(Ptr<BleAirInterfacePacket> aip)
     NS_ASSERT(GetBBManager()->GetActiveLinkManager());
     GetBBManager()->GetActiveLinkManager()->HandleTxDone();
     NS_LOG_INFO("Packet transmission done");
-    m_transmissionEnd(aip->GetBlePhyChannelPdu()->GetProtocolDataUnit());
+    NotifyMonitorSniffTx(params->aip->GetProtocolDataUnit(), params->GetChannel());
+    m_transmissionEnd(params->aip->GetBlePhyChannelPdu()->GetProtocolDataUnit());
 }
 
 void
@@ -663,6 +669,15 @@ BlePhy::SetReceiverMode(bool receiver)
 // }
 
 void
+BlePhy::NotifyMonitorSniffTx(Ptr<const Packet> packet, uint8_t channel)
+{
+    if (!m_phyMonitorSniffTxTrace.IsEmpty())
+    {
+        m_phyMonitorSniffTxTrace(packet, channel);
+    }
+}
+
+void
 BlePhy::NotifyMonitorSniffRx(Ptr<const Packet> packet, uint8_t channel)
 {
     if (!m_phyMonitorSniffRxTrace.IsEmpty())
@@ -670,14 +685,5 @@ BlePhy::NotifyMonitorSniffRx(Ptr<const Packet> packet, uint8_t channel)
         m_phyMonitorSniffRxTrace(packet, channel);
     }
 }
-
-// void
-// BlePhy::NotifyMonitorSniffTx(Ptr<const Packet> packet, uint8_t channel)
-// {
-//     if (!m_phyMonitorSniffTxTrace.IsEmpty())
-//     {
-//         m_phyMonitorSniffTxTrace(packet, channel);
-//     }
-// }
 
 } // namespace ns3

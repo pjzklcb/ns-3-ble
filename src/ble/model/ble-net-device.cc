@@ -118,7 +118,6 @@ BleNetDevice::BleNetDevice()
     : m_configComplete(false)
 {
     NS_LOG_FUNCTION(this);
-    m_bbManager = CreateObject<BleBBManager>();
 }
 
 BleNetDevice::~BleNetDevice()
@@ -288,14 +287,14 @@ void
 BleNetDevice::SetAddress(Address address)
 {
     NS_LOG_FUNCTION(this << address);
-    m_address = BleAccessAddress::ConvertFrom(address);
+    m_bbManager->SetAddress(Mac48Address::ConvertFrom(address));
 }
 
 Address
 BleNetDevice::GetAddress() const
 {
     NS_LOG_FUNCTION(this);
-    return m_address.ConvertTo();
+    return m_bbManager->GetAddress().ConvertTo();
 }
 
 bool
@@ -416,7 +415,7 @@ bool
 BleNetDevice::Send(Ptr<Packet> packet, const Address& dest, uint16_t protocolNumber)
 {
     NS_LOG_FUNCTION(packet << dest << protocolNumber);
-    return SendFrom(packet, m_address, dest, protocolNumber);
+    return SendFrom(packet, GetAddress(), dest, protocolNumber);
 }
 
 bool
@@ -426,16 +425,14 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
                        uint16_t protocolNumber)
 {
     NS_LOG_FUNCTION(packet << src << dest << protocolNumber);
-    NS_ASSERT(BleAccessAddress::IsMatchingType(src));
-
-    BleAccessAddress accessAddress = BleAccessAddress::ConvertFrom(dest);
+    NS_ASSERT(Mac48Address::IsMatchingType(src));
 
     // If the device is idle, transmission starts immediately. Otherwise,
     // the transmission will be started by NotifyTransmissionEnd
     NS_LOG_LOGIC("Enqueueing new packet of length " << packet->GetSize());
     Simulator::ScheduleNow(&BleBBManager::TryAgain, GetBBManager());
 
-    Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, accessAddress);
+    Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, dest);
     NS_LOG_INFO("Max size of queue = " << m_queue->GetMaxSize());
     NS_LOG_INFO("Current size of queue = " << m_queue->GetCurrentSize());
     NS_LOG_INFO("Size of packet item = " << item->GetSize());
@@ -503,7 +500,7 @@ BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
     // }
 
     NS_LOG_LOGIC("packet type = " << packetType);
-    Ptr<NetDevice> nd_pointer = Ptr<BleNetDevice>(this);
+    // Ptr<NetDevice> nd_pointer = Ptr<BleNetDevice>(this);
     Ptr<Packet> copy = packet->Copy();
     NS_LOG_LOGIC("packet size = " << copy->GetSize());
     // BleLinkLayerHeader rmheader;

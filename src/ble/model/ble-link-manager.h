@@ -162,13 +162,12 @@ class BleLinkManager : public Object
      * \return the associated baseband manager
      */
     Ptr<BleBBManager> GetBBManager() const;
-
     /**
      * Return the transmit queue.
      *
      * \return the queue stores the packets to be transmitted
      */
-    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
+    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue() const;
 
     /**
      * Returns the last Time that the connection was established.
@@ -231,13 +230,17 @@ class BleLinkManager : public Object
     /**
      * Return the next pdu to be transmitted.
      *
-     * \return the next transmitted pdu
+     * \return the next transmitted PDU
      */
     Ptr<BlePhyChannelPdu> GetCurrentPdu() const;
     /**
-     * Transmit the next pdu.
+     * Transmit the next PDU.
      */
     void SendNextPdu();
+    /**
+     * Transmit an advertising PDU.
+     */
+    void SendAdvPdu();
 
     /**
      *
@@ -330,9 +333,10 @@ class BleLinkManager : public Object
      */
     void SetAdvCollisionAvoidance(bool collAvoid);
 
+  private:
     void DoDispose() override;
 
-  private:
+    BleAccessAddress m_address;                   //!< Access Address of the link
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;                //!< associated baseband manager
     Ptr<BlePhyChannelPdu> m_currentPdu;           //!< the PDU to be transmitted next
@@ -358,16 +362,6 @@ class BleLinkManager : public Object
                             //!< send a packet
     bool m_broadcastCollisionAvoidance; //!<
 
-    // Scheduling parameters
-    Time m_connInterval;              //!< connection interval
-    uint16_t m_connPeripheralLatency; //!< number of subrated connection events that Peripheral is
-                                      //!< not required to listen.
-    Time m_connSupervisionTimeout; //!< Max time between two received Data PDUs before connection is
-                                   //!< considered lost
-    uint16_t m_connEventCounter;   //!< the counter for the connection events
-    Time m_txWindowOffset;         //!< transmit window offset
-    Time m_txWindowSize;           //!< transmit window size
-
     /// Local flow control parameters
     bool m_nextExpectedSeqNum; //!< next expected sequence number in local
     bool m_seqNum;             //!< sequence number in local
@@ -380,6 +374,7 @@ class BleLinkManager : public Object
     uint8_t m_unmappedChannelIndex;      //!< unmapped channel index for current connection event
     uint8_t m_hopIncrement;              //!< hop increment
     uint8_t m_dataChannelIndex;          //!< data channel index for the connection event
+    uint8_t m_advChannelIndex;           //!< Advertising channel index
     std::vector<uint8_t> m_usedChannels; //!< used channels in the channel map
 };
 

@@ -63,27 +63,36 @@ class BleBBManager : public Object
      * \param netDevice the Net Device to use.
      */
     void SetNetDevice(Ptr<BleNetDevice> netDevice);
+    /**
+     * \param address the MAC address of the device.
+     */
+    void SetAddress(Mac48Address address);
 
-    /**
-     * \return the current PHY State
-     */
-    BlePhy::State GetPhyState();
-    /**
-     * \return the phy we are currently using.
-     */
-    Ptr<BlePhy> GetPhy();
-    /**
-     * \return the Link Controller we are currently using.
-     */
-    Ptr<BleLinkController> GetLinkController();
     /**
      * \return the Net Device we are currently using.
      */
-    Ptr<BleNetDevice> GetNetDevice();
+    Ptr<BleNetDevice> GetNetDevice() const;
+    /**
+     * \return the MAC address of the device.
+     */
+    Mac48Address GetAddress() const;
+    /**
+     * \return the current PHY State
+     */
+    BlePhy::State GetPhyState() const;
+    /**
+     * \return the phy we are currently using.
+     */
+    Ptr<BlePhy> GetPhy() const;
+    /**
+     * \return the Link Controller we are currently using.
+     */
+    Ptr<BleLinkController> GetLinkController() const;
+
     /**
      * \return the queue storing the packet to be transmitted.
      */
-    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue();
+    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue() const;
 
     /**
      * Add a Link Manager to the list
@@ -152,7 +161,7 @@ class BleBBManager : public Object
     /**
      * \return the number of links associated to the net device
      */
-    uint32_t CountLinks();
+    uint32_t CountLinks() const;
 
     /**
      * Get the link connected to a specific peer device
@@ -160,12 +169,12 @@ class BleBBManager : public Object
      * \param address the address of the peer device
      * \return the corresponding link
      */
-    Ptr<BleLink> GetLink(BleAccessAddress address);
+    Ptr<BleLink> GetLink(BleAccessAddress address) const;
     /**
      * \param address the address of the peer device
      * \return the link manager of the corresponding link
      */
-    Ptr<BleLinkManager> GetLinkManager(BleAccessAddress address);
+    Ptr<BleLinkManager> GetLinkManager(BleAccessAddress address) const;
 
     /**
      * Checks if there is a new item in the net device queue and forwards this item to the right
@@ -187,15 +196,56 @@ class BleBBManager : public Object
     /**
      * \return the current active link manager
      */
-    Ptr<BleLinkManager> GetActiveLinkManager();
+    Ptr<BleLinkManager> GetActiveLinkManager() const;
 
-    void DoDispose() override;
+    /**
+     * \param interval the interval between two ADV_INDs.
+     */
+    void SetAdvInterval(Time interval);
+    /**
+     * \return the interval between two ADV_INDs.
+     */
+    Time GetAdvInterval() const;
+
+    /**
+     * Assign a fixed random variable stream number to the random variables
+     * used by this model.  Return the number of streams (possibly zero) that
+     * have been assigned.
+     *
+     * \param stream first stream index to use
+     *
+     * \return the number of stream indices assigned by this model
+     */
+    int64_t AssignStreams(int64_t stream);
+
+    /**
+     * Create a link manager for broadcast and enqueue an advertising PDU for transmission.
+     */
+    void SendAdvInd();
 
   private:
+    void DoDispose() override;
+    void DoInitialize() override;
+
+    /**
+     * Enable or disable ADV_IND generation of the Advertiser.
+     *
+     * \param enable enable or disable ADV_IND generation
+     */
+    void SetAdvGeneration(bool enable);
+
     Ptr<BleNetDevice> m_netDevice;                 //!< net device of the baseband manager
+    Mac48Address m_address;                        //!< MAC Address of the device
     std::list<Ptr<BleLinkManager>> m_linkManagers; //!< The LinkManagers list of the device
     Ptr<BleLinkManager>
         m_activeLinkManager; //!< The LinkManager that has control over the device at this moment
+
+    EventId m_advEvent;         //!< Advertising event
+    bool m_enableAdvGeneration; //!< Flag whether ADV_INDs are being generated
+    Time m_advInterval;         //!< Advertising interval
+    Ptr<UniformRandomVariable>
+        m_advJitter; //!< UniformRandomVariable used to randomize the time of the first ADV_IND
+    bool m_enableAdvJitter; //!< Flag whether the first ADV_INDs should be generated at random time
 };
 
 } // namespace ns3

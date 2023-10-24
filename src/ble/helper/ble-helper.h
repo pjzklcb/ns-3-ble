@@ -200,6 +200,16 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
 
   protected:
     /**
+     * Handle TX pcap.
+     *
+     * \param file the pcap file wrapper
+     * \param packet the packet
+     * \param channel the used channel index
+     */
+    static void PcapSniffTxEvent(Ptr<PcapFileWrapper> file,
+                                 Ptr<const Packet> packet,
+                                 uint8_t channel);
+    /**
      * Handle RX pcap.
      *
      * \param file the pcap file wrapper

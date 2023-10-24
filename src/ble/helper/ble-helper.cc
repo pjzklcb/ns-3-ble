@@ -202,7 +202,11 @@ BleHelper::Install(NodeContainer c)
         phy->SetAntenna(Create<IsotropicAntennaModel>());
         phy->SetMobility(nodeI->GetObject<MobilityModel>());
 
-        // Create LinkController
+        // Create Baseband Manager
+        Ptr<BleBBManager> bbManager = CreateObject<BleBBManager>();
+        bbManager->SetAddress(Mac48Address::Allocate());
+
+        // Create Link Controller
         Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
         blc->SetAllChannels(m_allChannels);
 
@@ -212,8 +216,8 @@ BleHelper::Install(NodeContainer c)
 
         // Configure
         deviceI->SetPhy(phy);
+        deviceI->SetBBManager(bbManager);
         deviceI->SetLinkController(blc);
-        deviceI->SetAddress(BleAccessAddress::Allocate());
         nodeI->AddDevice(deviceI);
 
         // deviceI->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, phy));
@@ -269,13 +273,36 @@ BleHelper::AssignStreams(NetDeviceContainer c, int64_t stream)
     for (NetDeviceContainer::Iterator i = c.Begin(); i != c.End(); ++i)
     {
         netDevice = (*i);
-        Ptr<BleNetDevice> Ble = DynamicCast<BleNetDevice>(netDevice);
-        if (Ble)
+        Ptr<BleNetDevice> device = DynamicCast<BleNetDevice>(netDevice);
+        if (device)
         {
-            // currentStream += Ble->AssignStreams (currentStream);
+            // Handle any random numbers in the BBManager objects.
+            currentStream += device->GetBBManager()->AssignStreams(currentStream);
         }
     }
     return (currentStream - stream);
+}
+
+void
+BleHelper::PcapSniffTxEvent(Ptr<PcapFileWrapper> file, Ptr<const Packet> packet, uint8_t channel)
+{
+    uint32_t dlt = file->GetDataLinkType();
+    switch (dlt)
+    {
+    case PcapHelper::DLT_BLUETOOTH_LE_LL:
+        file->Write(Simulator::Now(), packet);
+        return;
+    case PcapHelper::DLT_NORDIC_BLE: {
+        Ptr<Packet> p = packet->Copy();
+        NordicBleHeader header;
+        GetNordicBleHeader(header, p, NordicBleHeader::EVENT_PACKET, channel, 70, MicroSeconds(40));
+        p->AddHeader(header);
+        file->Write(Simulator::Now(), p);
+        return;
+    }
+    default:
+        NS_ABORT_MSG("PcapSniffTxEvent(): Unexpected data link type " << dlt);
+    }
 }
 
 void
@@ -338,16 +365,9 @@ BleHelper::EnablePcapInternal(std::string prefix,
                               bool explicitFilename)
 {
     NS_LOG_FUNCTION(this << prefix << nd << promiscuous << explicitFilename);
-    //
     // All of the Pcap enable functions vector through here including the ones
     // that are wandering through all of devices on perhaps all of the nodes in
-    // the system.
-    //
-
-    // In the future, if we create different NetDevice types, we will
-    // have to switch on each type below and insert into the right
-    // NetDevice type
-    //
+    // the system. We can only deal with devices of type BleNetDevice.
     Ptr<BleNetDevice> device = nd->GetObject<BleNetDevice>();
     if (!device)
     {
@@ -372,6 +392,7 @@ BleHelper::EnablePcapInternal(std::string prefix,
         pcapHelper.CreateFile(filename, std::ios::out, PcapHelper::DLT_NORDIC_BLE);
 
     auto phy = device->GetPhy();
+    phy->TraceConnectWithoutContext("MonitorSnifferTx", MakeBoundCallback(&PcapSniffTxEvent, file));
     phy->TraceConnectWithoutContext("MonitorSnifferRx", MakeBoundCallback(&PcapSniffRxEvent, file));
 }
 

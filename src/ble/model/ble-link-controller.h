@@ -49,7 +49,6 @@ class BleLinkController : public Object
   public:
     BleLinkController();
     ~BleLinkController();
-    void DoDispose() override;
 
     static TypeId GetTypeId();
 
@@ -159,6 +158,8 @@ class BleLinkController : public Object
     void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
   private:
+    void DoDispose() override;
+    
     /**
      * Transmit the input LL Physical Channel PDU.
      * 

@@ -22,7 +22,6 @@
 
 #include "constants.h"
 
-#include "ns3/ble-access-address.h"
 #include "ns3/event-id.h"
 #include "ns3/generic-phy.h"
 #include "ns3/net-device.h"
@@ -188,7 +187,6 @@ class BleNetDevice : public NetDevice
 
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for packets to send
     Ptr<Node> m_node;                             //!< node of this netdevice
-    BleAccessAddress m_address;                   //!< address of this device
 
     uint32_t m_ifIndex; //!< indexnumber of the interface
     uint32_t m_mtu;     //!< maximal amount of bytes to transmit

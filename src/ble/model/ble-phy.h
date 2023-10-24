@@ -147,12 +147,23 @@ class BlePhy : public SpectrumPhy
     void SetAntenna(Ptr<AntennaModel> a);
 
     /**
+     * Indicate the transmit starts.
+     * 
+     * \param aip the air interface packet to be transmitted
+     */
+    bool StartTx(Ptr<BleAirInterfacePacket> aip);
+    /**
+     * Indicate the transmission is done.
+     * 
+     * \param params the transmit spectrum signal parameters
+    */
+    void EndTx(Ptr<BleSpectrumSignalParameters> params);
+    /**
      * Notify the SpectrumPhy instance of an incoming signal
      *
      * \param params the parameters of the signals being received
      */
     void StartRx(Ptr<SpectrumSignalParameters> params);
-
     /**
      * Verify if packet is correctly received.
      *
@@ -160,6 +171,26 @@ class BlePhy : public SpectrumPhy
      */
     void EndRx(Ptr<BleSpectrumSignalParameters> params);
     void EndNoise(Ptr<SpectrumValue> sv);
+    
+    /**
+     *
+     */
+    void SetReceiverMode(bool receiver);
+
+    void SetChannelIndex(uint8_t channelIndex);
+    void SetPower(double power);
+    void SetBandwidth(uint32_t bandwidth);
+
+    BlePhy::State GetState();
+    void ChangeState(BlePhy::State state);
+
+    // TX states
+    bool PrepareTX(Ptr<BlePhyChannelPdu> pdu); // Startup transmitter
+
+    // RX states
+    bool PrepareRX(); // Startup receiver and look for preamble
+
+    bool SetIdle(); // Return to the IDLE state and turn transceiver off
 
     /**
      *
@@ -180,31 +211,6 @@ class BlePhy : public SpectrumPhy
      *
      */
     void SetReceptionErrorCallback(Callback<void> callback);
-
-    /**
-     *
-     */
-    bool StartTx(Ptr<BleAirInterfacePacket> aip);
-    void EndTx(Ptr<BleAirInterfacePacket> aip);
-    /**
-     *
-     */
-    void SetReceiverMode(bool receiver);
-
-    void SetChannelIndex(uint8_t channelIndex);
-    void SetPower(double power);
-    void SetBandwidth(uint32_t bandwidth);
-
-    BlePhy::State GetState();
-    void ChangeState(BlePhy::State state);
-
-    // TX states
-    bool PrepareTX(Ptr<BlePhyChannelPdu> pdu); // Startup transmitter
-
-    // RX states
-    bool PrepareRX(); // Startup receiver and look for preamble
-
-    bool SetIdle(); // Return to the IDLE state and turn transceiver off
 
     // /**
     //  * Public method used to fire a PhyTxBegin trace.
@@ -251,6 +257,22 @@ class BlePhy : public SpectrumPhy
     //  * \param reason the reason the packet was dropped
     //  */
     // void NotifyRxDrop(Ptr<const WifiPsdu> psdu, WifiPhyRxfailureReason reason);
+
+    /**
+     * Public method used to fire a MonitorSniffer trace for a BLE LL packet being transmitted.
+     * Implemented for encapsulation purposes.
+     *
+     * \param packet the BLE Packet except the preamble being transmitted
+     * \param channel the used channel
+     */
+    void NotifyMonitorSniffTx(Ptr<const Packet> packet, uint8_t channel);
+    /**
+     * TracedCallback signature for monitor mode transmit events.
+     *
+     * \param packet the BLE Packet except the preamble being transmitted
+     * \param channel the used channel
+     */
+    typedef void (*MonitorSnifferTxTracedCallback)(Ptr<const Packet> packet, uint8_t channel);
     /**
      * Public method used to fire a MonitorSniffer trace for a BLE LL packet being received.
      * Implemented for encapsulation purposes.
@@ -259,7 +281,6 @@ class BlePhy : public SpectrumPhy
      * \param channel the used channel
      */
     void NotifyMonitorSniffRx(Ptr<const Packet> packet, uint8_t channel);
-
     /**
      * TracedCallback signature for monitor mode receive events.
      *
@@ -284,19 +305,19 @@ class BlePhy : public SpectrumPhy
      */
     void UpdateBer();
 
-    Ptr<NetDevice> m_netDevice;                 // upper layer
-    Ptr<MobilityModel> m_mobility;              // position
-    Ptr<SpectrumChannel> m_channel;             // channel to transmit on
-    Ptr<SpectrumValue> m_txPsd;                 // Current transmit psd
-    Ptr<AntennaModel> m_antenna;                // antenna to be used
-    bool m_receiver;                            // whether or not this physical layer
-                                                // is a sender or receiver
-                                                // (only monodirectional traffic)
-    double m_bandWidth;                         // bandwith
-    double m_bitrate;                           // bitrate
-    double m_power;                             // power of transmission
-    uint8_t m_channelIndex;                     // channel to transmit on
-    double m_bitErrors[40];                     // biterrors collected
+    Ptr<NetDevice> m_netDevice;     // upper layer
+    Ptr<MobilityModel> m_mobility;  // position
+    Ptr<SpectrumChannel> m_channel; // channel to transmit on
+    Ptr<SpectrumValue> m_txPsd;     // Current transmit psd
+    Ptr<AntennaModel> m_antenna;    // antenna to be used
+    bool m_receiver;                // whether or not this physical layer
+                                    // is a sender or receiver
+                                    // (only monodirectional traffic)
+    double m_bandWidth;             // bandwith
+    double m_bitrate;               // bitrate
+    double m_power;                 // power of transmission
+    uint8_t m_channelIndex;         // channel to transmit on
+    double m_bitErrors[40];         // biterrors collected
     std::vector<Ptr<BleSpectrumSignalParameters>> m_params;
     // all transmissions that are happening at the moment
     EventId m_events[40];                         // current receiving events for sending
@@ -315,6 +336,9 @@ class BlePhy : public SpectrumPhy
 
     BlePhy::State m_currentState;
 
+    TracedCallback<Ptr<const Packet>, uint8_t>
+        m_phyMonitorSniffTxTrace; //!< Trace source simulating a BLE device in monitor mode sniffing
+                                  //!< all transmitted frames
     TracedCallback<Ptr<const Packet>, uint8_t>
         m_phyMonitorSniffRxTrace; //!< Trace source simulating a BLE device in monitor mode sniffing
                                   //!< all received frames
