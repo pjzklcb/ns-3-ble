@@ -51,7 +51,7 @@ class BleLink : public Object
         POINT_TO_POINT,
         BROADCAST,
         MULTICAST, // Not Supported in BLE
-        SCANNER
+        SCAN
     };
 
     BleLink();

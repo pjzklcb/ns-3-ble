@@ -71,9 +71,9 @@ BleApplication::GetTypeId(void)
                                           MakeUintegerChecker<uint8_t>())
                             .AddAttribute("Destination",
                                           "Destination address",
-                                          BleAccessAddressValue(BleAccessAddress::GetBroadcast()),
-                                          MakeBleAccessAddressAccessor(&BleApplication::m_destination),
-                                          MakeBleAccessAddressChecker());
+                                          Mac48AddressValue(Mac48Address()),
+                                          MakeMac48AddressAccessor(&BleApplication::m_destination),
+                                          MakeMac48AddressChecker());
     return tid;
 }
 

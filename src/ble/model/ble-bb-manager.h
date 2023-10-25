@@ -48,6 +48,32 @@ class BleNetDevice;
 /**
  * \ingroup ble
  *
+ * Scan type (active or passive)
+ */
+enum class BleScanType : uint8_t
+{
+    ACTIVE = 0,
+    PASSIVE
+};
+
+/**
+ * \ingroup ble
+ *
+ * Structure holding scan parameters
+ */
+struct BleScanParams
+{
+    BleScanType type;                    ///< indicates either active or passive scanning
+    std::vector<Mac48Address> whiteList; ///< desired or wildcard MAC Address
+    uint8_t channelIndex;                ///< indices of channels to scan
+    Time scanDelay;                      ///< delay prior to transmitting a Scan Request
+    Time scanInterval;                   ///< scan interval
+    Time scanWindow;                     ///< scan window
+};
+
+/**
+ * \ingroup ble
+ *
  * Implements the basebandmanager of the BLE protocol
  */
 class BleBBManager : public Object
@@ -123,41 +149,26 @@ class BleBBManager : public Object
                                      bool scheduled,
                                      uint32_t nbTxWindowOffset,
                                      uint32_t nbConnectionInterval);
-    /**
-     * Create a link with multiple nodes. This device will be the master
-     *
-     * \param otherBBManagers the baseband managers of the peer devices to be linked to
-     * \param scheduled whether is scheduled or not
-     * \param nbTxWindowOffset transmitWindowOffset
-     * \param nbConnectionInterval connInterval
-     * \param collAvoid collision avoidance offset
-     * \return the created link
-     */
-    Ptr<BleLink> CreateLinkScheduledMultipleNodes(std::list<Ptr<BleBBManager>> otherBBManagers,
-                                                  bool scheduled,
-                                                  uint32_t nbTxWindowOffset,
-                                                  uint32_t nbConnectionInterval,
-                                                  bool collAvoid);
 
     /**
      * Check if a specific link exists
      *
-     * \param link the link to be checked
+     * \param address the MAC Address of the peer device to be checked
      * \return whether exits or not
      */
-    bool LinkExists(Ptr<BleLink> link);
+    bool LinkExists(Mac48Address address) const;
     /**
-     * \param address the address of the link to be checked
+     * \param address the Access Address of the link to be checked
      * \return whether exits or not
      */
-    bool LinkExists(BleAccessAddress address);
+    bool LinkExists(BleAccessAddress address) const;
     /**
      * Check if a specific link manager exists
      *
      * \param linkManager the link manager to be checked
      * \return whether exits or not
      */
-    bool LinkManagerExists(Ptr<BleLinkManager> linkManager);
+    bool LinkManagerExists(Ptr<BleLinkManager> linkManager) const;
     /**
      * \return the number of links associated to the net device
      */
@@ -219,9 +230,13 @@ class BleBBManager : public Object
     int64_t AssignStreams(int64_t stream);
 
     /**
-     * Create a link manager for broadcast and enqueue an advertising PDU for transmission.
+     * Schedule an advertising event and enqueue an advertising PDU for transmission.
      */
-    void SendAdvInd();
+    void StartAdvertising();
+    /**
+     * Cancel the advertising event.
+     */
+    void EndAdvertising();
 
   private:
     void DoDispose() override;
@@ -234,18 +249,64 @@ class BleBBManager : public Object
      */
     void SetAdvGeneration(bool enable);
 
-    Ptr<BleNetDevice> m_netDevice;                 //!< net device of the baseband manager
-    Mac48Address m_address;                        //!< MAC Address of the device
-    std::list<Ptr<BleLinkManager>> m_linkManagers; //!< The LinkManagers list of the device
+    /**
+     * Randomly assign an Access Address to a P2P link.
+     *
+     * \param address the MAC Address of the peer device
+     */
+    void AssignAccessAddress(Mac48Address address);
+    /**
+     * Return the Access Address of the link corresponding to the given MAC Address of the peer
+     * device.
+     *
+     * \param address the MAC Address of the peer device
+     * \return the Access Address fo the link
+     */
+    BleAccessAddress GetAccessAddress(Mac48Address address);
+
+    /**
+     * Enable or disable active scanning.
+     *
+     * \param enable enable or disable active scanning
+     */
+    void SetActiveScanning(bool enable);
+    /**
+     * Return whether active scanning is enabled.
+     *
+     * \return true if active scanning is enabled, false otherwise
+     */
+    bool GetActiveScanning() const;
+
+    /**
+     * Start the scanning process which trigger active or passive scanning based on the
+     * active scanning flag.
+     */
+    void StartScanning();
+
+    Ptr<BleNetDevice> m_netDevice;                         //!< net device of the baseband manager
+    Mac48Address m_address;                                //!< MAC Address of the device
+    std::list<Ptr<BleLinkManager>> m_linkManagers;         //!< The LinkManagers list of the device
+    std::map<Mac48Address, BleAccessAddress> m_addressMap; //!< address map of P2P links
     Ptr<BleLinkManager>
         m_activeLinkManager; //!< The LinkManager that has control over the device at this moment
 
-    EventId m_advEvent;         //!< Advertising event
-    bool m_enableAdvGeneration; //!< Flag whether ADV_INDs are being generated
-    Time m_advInterval;         //!< Advertising interval
+    /// Advertising related parameters
+    Ptr<BleLinkManager> m_advLinkManager; //!< advertising link manager
+    EventId m_advEvent;                   //!< advertising event
+    bool m_enableAdvGeneration;           //!< flag whether ADV_INDs are being generated
+    Time m_advInterval;                   //!< advertising interval
     Ptr<UniformRandomVariable>
         m_advJitter; //!< UniformRandomVariable used to randomize the time of the first ADV_IND
     bool m_enableAdvJitter; //!< Flag whether the first ADV_INDs should be generated at random time
+
+    /// Scanning related parameters
+    Ptr<BleLinkManager> m_scanLinkManager; //!< scanning link manager
+    EventId m_scanEvent;                   //!< scanning event
+    Time m_scanInterval;                   //!< scan interval
+    Time m_scanWindow;                     //!< scan window
+    bool m_activeScanning;                 //!< active scanning
+    Ptr<RandomVariableStream> m_scanDelay; //!< RandomVariable used to randomize the time of the
+                                           //!< first Scan Request on each channel
 };
 
 } // namespace ns3

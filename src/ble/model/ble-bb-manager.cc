@@ -64,11 +64,29 @@ BleBBManager::GetTypeId()
                           "Whether or not ADV_INDs are generated.",
                           BooleanValue(true),
                           MakeBooleanAccessor(&BleBBManager::SetAdvGeneration),
-                          MakeBooleanChecker());
+                          MakeBooleanChecker())
+            .AddAttribute(
+                "ActiveScaning",
+                "If true, we send Scan Requests. If false, we don't."
+                "NOTE: if more than one device in your simulation is using active scaning, "
+                "you should enable it at a different simulation time for each device, "
+                "otherwise all the devices will start sending requests at the same time resulting "
+                "in collisions.",
+                BooleanValue(false),
+                MakeBooleanAccessor(&BleBBManager::SetActiveScanning,
+                                    &BleBBManager::GetActiveScanning),
+                MakeBooleanChecker())
+            .AddAttribute("ScanDelay",
+                          "Delay (in microseconds) to be used prior to transmitting a "
+                          "Scan Request during active scanning.",
+                          StringValue("ns3::UniformRandomVariable[Min=50.0|Max=250.0]"),
+                          MakePointerAccessor(&BleBBManager::m_scanDelay),
+                          MakePointerChecker<RandomVariableStream>());
     return tid;
 }
 
 BleBBManager::BleBBManager()
+    : m_enableAdvGeneration(false)
 {
     NS_LOG_FUNCTION(this);
 }
@@ -103,12 +121,24 @@ BleBBManager::DoDispose()
         }
     }
     m_linkManagers.clear();
+    m_advEvent.Cancel();
+    m_scanEvent.Cancel();
+    m_enableAdvGeneration = false;
 }
 
 void
 BleBBManager::DoInitialize()
 {
     NS_LOG_FUNCTION(this);
+
+    // Creating advertising LinkManager
+    Ptr<BleLink> advLink = CreateObject<BleLink>();
+    advLink->SetLinkType(BleLink::BROADCAST);
+    advLink->SetAccessAddress(BleAccessAddress::GetBroadcast());
+
+    m_advLinkManager = CreateObject<BleLinkManager>();
+    m_advLinkManager->SetAssociatedLink(advLink);
+    m_advLinkManager->SetBBManager(this);
 
     m_advEvent.Cancel();
     if (m_enableAdvGeneration)
@@ -119,8 +149,18 @@ BleBBManager::DoInitialize()
                                : 0);
         NS_LOG_DEBUG("Scheduling initial ADV_IND for device " << GetAddress() << " at time "
                                                               << jitterUs << "us");
-        m_advEvent = Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::SendAdvInd, this);
+        m_advEvent =
+            Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::StartAdvertising, this);
     }
+
+    // Creating scanning LinkManager
+    Ptr<BleLink> scanLink = CreateObject<BleLink>();
+    scanLink->SetLinkType(BleLink::SCAN);
+    scanLink->SetAccessAddress(BleAccessAddress::GetBroadcast());
+
+    m_scanLinkManager = CreateObject<BleLinkManager>();
+    m_scanLinkManager->SetAssociatedLink(scanLink);
+    m_scanLinkManager->SetBBManager(this);
 }
 
 void
@@ -134,7 +174,7 @@ BleBBManager::SetAdvGeneration(bool enable)
     }
     else if (!m_enableAdvGeneration)
     {
-        m_advEvent = Simulator::ScheduleNow(&BleBBManager::SendAdvInd, this);
+        m_advEvent = Simulator::ScheduleNow(&BleBBManager::StartAdvertising, this);
     }
     m_enableAdvGeneration = enable;
 }
@@ -246,9 +286,46 @@ BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
     m_activeLinkManager = lm;
 }
 
+void
+BleBBManager::SetActiveScanning(bool enable)
+{
+    NS_LOG_FUNCTION(this << enable);
+    m_activeScanning = enable;
+    // if (m_state == SCANNING)
+    // {
+    //     NS_LOG_DEBUG("Device is still scanning, reset scanning process");
+    //     StartScanning();
+    // }
+}
+
+bool
+BleBBManager::GetActiveScanning() const
+{
+    return m_activeScanning;
+}
+
 /******************************
  * END OF GETTERS AND SETTERS *
  ******************************/
+void
+BleBBManager::AssignAccessAddress(Mac48Address address)
+{
+    NS_LOG_FUNCTION(this << address);
+    BleAccessAddress accessAddress;
+    while (accessAddress == BleAccessAddress::GetBroadcast())
+    {
+        accessAddress = BleAccessAddress::Allocate();
+    }
+    m_addressMap.insert(std::pair<Mac48Address, BleAccessAddress>(address, accessAddress));
+}
+
+BleAccessAddress
+BleBBManager::GetAccessAddress(Mac48Address address)
+{
+    NS_LOG_FUNCTION(this << address);
+    NS_ASSERT(LinkExists(address));
+    return m_addressMap.find(address)->second;
+}
 
 void
 BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
@@ -269,59 +346,6 @@ BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
     {
         NS_LOG_WARN("LinkManager already exists in this baseband manager");
     }
-}
-
-Ptr<BleLink>
-BleBBManager::CreateLinkScheduledMultipleNodes(std::list<Ptr<BleBBManager>> otherBBManagers,
-                                               bool scheduled,
-                                               uint32_t nbTxWindowOffset,
-                                               uint32_t nbConnectionInterval,
-                                               bool collAvoid)
-{
-    NS_LOG_FUNCTION(this);
-    // Channel map setup
-
-    // Multiple nodes ==> advertising channels 37, 38, 39
-    std::vector<uint8_t> chmap;
-    for (int i = 37; i < 40; i++)
-    {
-        chmap.push_back(i);
-    }
-    uint8_t hopIncr = 1;
-
-    // Manage my LinkManager
-    Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
-    NS_ASSERT(myLinkManager->GetQueue());
-
-    myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
-    myLinkManager->SetUsedChannels((chmap));
-    myLinkManager->SetHopIncrement(hopIncr);
-
-    std::vector<Ptr<BleLinkManager>> otherLinkManagers;
-    // Manage the other LinkManagers
-    for (auto bbm : otherBBManagers)
-    {
-        Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
-        otherLinkManager->SetBBManager(bbm);
-        otherLinkManager->SetUsedChannels((chmap));
-        otherLinkManager->SetHopIncrement(hopIncr);
-        otherLinkManagers.push_back(otherLinkManager);
-    }
-
-    myLinkManager->SetupLink(otherLinkManagers,
-                             scheduled,
-                             nbTxWindowOffset,
-                             nbConnectionInterval,
-                             collAvoid);
-
-    this->AddLinkManager(myLinkManager);
-    uint32_t it = 0;
-    for (auto bbm : otherBBManagers)
-    {
-        bbm->AddLinkManager(otherLinkManagers.at(it));
-        it++;
-    }
-    return myLinkManager->GetAssociatedLink();
 }
 
 Ptr<BleLink>
@@ -409,13 +433,13 @@ BleBBManager::CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role 
 }
 
 bool
-BleBBManager::LinkManagerExists(Ptr<BleLinkManager> linkManager)
+BleBBManager::LinkManagerExists(Ptr<BleLinkManager> linkManager) const
 {
     NS_LOG_FUNCTION(this);
-    std::list<Ptr<BleLinkManager>>::iterator it;
-    for (it = m_linkManagers.begin(); it != m_linkManagers.end(); ++it)
+
+    for (auto& lm : m_linkManagers)
     {
-        if (*it == linkManager)
+        if (lm == linkManager)
         {
             return true;
         }
@@ -424,46 +448,32 @@ BleBBManager::LinkManagerExists(Ptr<BleLinkManager> linkManager)
 }
 
 bool
-BleBBManager::LinkExists(Ptr<BleLink> link)
+BleBBManager::LinkExists(Mac48Address address) const
 {
-    NS_LOG_FUNCTION(this);
-    std::list<Ptr<BleLinkManager>>::iterator it;
-    for (it = m_linkManagers.begin(); it != m_linkManagers.end(); ++it)
+    NS_LOG_FUNCTION(this << address);
+    auto it = m_addressMap.find(address);
+    if (it != m_addressMap.end())
     {
-        Ptr<BleLinkManager> lm = *it;
-        NS_ASSERT(lm->GetAssociatedLink());
-        NS_ASSERT(link);
-        if (lm->GetAssociatedLink() == link)
-        {
-            return true;
-        }
+        return true;
     }
     return false;
 }
 
 bool
-BleBBManager::LinkExists(BleAccessAddress address)
+BleBBManager::LinkExists(BleAccessAddress address) const
 {
     NS_LOG_FUNCTION(this);
-    std::list<Ptr<BleLinkManager>>::iterator it;
-    for (it = m_linkManagers.begin(); it != m_linkManagers.end(); ++it)
+
+    if (address == BleAccessAddress::GetBroadcast())
     {
-        std::list<Ptr<BleBBManager>>::iterator it2;
-        Ptr<BleLinkManager> lm = *it;
-        Ptr<BleLink> temp = lm->GetAssociatedLink();
-        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST &&
-            address == BleAccessAddress::GetBroadcast())
-            return true;
-        std::list<Ptr<BleBBManager>> all_devices = temp->GetLinkedDevices();
-        for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
+        NS_LOG_WARN("There are dedicated link managers handling the broadcast and scan links.");
+        return true;
+    }
+    for (auto& lm : m_linkManagers)
+    {
+        if (lm->GetAssociatedLink()->GetAccessAddress() == address)
         {
-            Ptr<BleBBManager> bbm = *it2;
-            Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            if (nd->GetAddress() == address.ConvertTo() &&
-                temp->GetLinkType() != BleLink::LinkType::BROADCAST)
-            {
-                return true;
-            }
+            return true;
         }
     }
     return false;
@@ -473,58 +483,36 @@ Ptr<BleLinkManager>
 BleBBManager::GetLinkManager(BleAccessAddress address) const
 {
     NS_LOG_FUNCTION(this);
+    NS_ASSERT_MSG(address == BleAccessAddress::GetBroadcast(),
+                  "There are dedicated link managers handling the broadcast and scan links.");
+
     for (auto& lm : m_linkManagers)
     {
-        std::list<Ptr<BleBBManager>>::iterator it2;
-        Ptr<BleLink> temp = lm->GetAssociatedLink();
-        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST &&
-            address == BleAccessAddress::GetBroadcast())
-            return lm;
-        std::list<Ptr<BleBBManager>> all_devices = temp->GetLinkedDevices();
-        for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
+        if (lm->GetAssociatedLink()->GetAccessAddress() == address)
         {
-            Ptr<BleBBManager> bbm = *it2;
-            Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            if (nd->GetAddress() == address.ConvertTo() &&
-                temp->GetLinkType() != BleLink::LinkType::BROADCAST)
-            {
-                return lm;
-            }
+            return lm;
         }
     }
-    NS_LOG_WARN("There is no link to a device with address " << address);
-    Ptr<BleLinkManager> lm = CreateObject<BleLinkManager>();
-    return lm;
+    NS_LOG_WARN("There is no link with Access Address " << address);
+    return nullptr;
 }
 
 Ptr<BleLink>
 BleBBManager::GetLink(BleAccessAddress address) const
 {
     NS_LOG_FUNCTION(this);
+    NS_ASSERT_MSG(address == BleAccessAddress::GetBroadcast(),
+                  "There are dedicated link managers handling the broadcast and scan links.");
+
     for (auto& lm : m_linkManagers)
     {
-        std::list<Ptr<BleBBManager>>::iterator it2;
-        Ptr<BleLink> temp = lm->GetAssociatedLink();
-        if (temp->GetLinkType() == BleLink::LinkType::BROADCAST &&
-            address == BleAccessAddress::GetBroadcast())
-            return temp;
-        std::list<Ptr<BleBBManager>> all_devices = temp->GetLinkedDevices();
-        for (it2 = all_devices.begin(); it2 != all_devices.end(); ++it2)
+        if (lm->GetAssociatedLink()->GetAccessAddress() == address)
         {
-            Ptr<BleBBManager> bbm = *it2;
-            NS_ASSERT(bbm);
-            Ptr<BleNetDevice> nd = bbm->GetNetDevice();
-            NS_ASSERT(nd);
-            if (nd->GetAddress() == address.ConvertTo() &&
-                temp->GetLinkType() != BleLink::LinkType::BROADCAST)
-            {
-                return temp;
-            }
+            return lm->GetAssociatedLink();
         }
     }
     NS_LOG_WARN("There is no link to a device with address " << address);
-    Ptr<BleLink> link = CreateObject<BleLink>();
-    return link;
+    return nullptr;
 }
 
 uint32_t
@@ -543,58 +531,35 @@ void
 BleBBManager::HandlePacket()
 {
     NS_LOG_FUNCTION(this);
-    while (!GetNetDevice()->GetQueue()->IsEmpty())
+    while (!m_netDevice->GetQueue()->IsEmpty())
     {
         NS_LOG_INFO("Queue is not empty");
-        Ptr<BleQueueDiscItem> item = GetNetDevice()->GetQueue()->Dequeue();
+        Ptr<BleQueueDiscItem> item = m_netDevice->GetQueue()->Dequeue();
         Ptr<Packet> packet = item->GetPacket();
-        BleAccessAddress accessAddress = BleAccessAddress::GetBroadcast();
-
-        NS_LOG_INFO("Destination addr of current packet: " << accessAddress);
-        bool linkExists = LinkExists(accessAddress);
-        if (!linkExists)
+        Mac48Address dest = Mac48Address::ConvertFrom(item->GetAddress());
+        if (!LinkExists(dest))
         {
-            NS_LOG_ERROR(" No link exists to destination address " << accessAddress);
-            // (if time allows: implement:) setup a link to the destination address
-            NS_ASSERT(linkExists);
+            NS_LOG_ERROR(" No link exists to destination address " << dest);
+            return;
         }
-        else
-        {
-            NS_LOG_INFO(" Link to destination of current packet exists ");
-            Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
-            activeLinkManager->GetQueue()->Enqueue(item);
-        }
+        BleAccessAddress accessAddress = GetAccessAddress(dest);
+        Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
+        activeLinkManager->GetQueue()->Enqueue(item);
     } // Queue was not empty
     NS_LOG_INFO("Queue is empty");
 }
 
 void
-BleBBManager::SendAdvInd()
+BleBBManager::StartAdvertising()
 {
     NS_LOG_FUNCTION(this);
-
-    // Creating advertising LinkManager
-    Ptr<BleLinkManager> advLinkManager;
-    if (LinkExists(BleAccessAddress::GetBroadcast()))
-    {
-        advLinkManager = GetLinkManager(BleAccessAddress::GetBroadcast());
-    }
-    else
-    {
-        Ptr<BleLink> advLink = CreateObject<BleLink>();
-        advLink->SetLinkType(BleLink::BROADCAST);
-
-        advLinkManager = CreateObject<BleLinkManager>();
-        advLinkManager->SetAssociatedLink(advLink);
-
-        advLinkManager->SetBBManager(this);
-        AddLinkManager(advLinkManager);
-    }
+    NS_ASSERT(m_advLinkManager);
 
     uint8_t buffer[6];
     GetAddress().CopyTo(buffer);
+    std::reverse(std::begin(buffer), std::end(buffer));
     uint8_t flags[3] = {0x02, 0x01, 0x1a};
-    uint8_t txTempLevel[3] = {0x02, 0xa0, 0x07};
+    uint8_t txTempLevel[3] = {0x02, 0x0a, 0x07};
     uint8_t data[12];
     std::copy(buffer, buffer + 6, data);
     std::copy(flags, flags + 3, data + 6);
@@ -602,12 +567,55 @@ BleBBManager::SendAdvInd()
     Ptr<Packet> packet = Create<Packet>(data, 12);
 
     Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, BleAccessAddress::GetBroadcast());
-    advLinkManager->GetQueue()->Enqueue(item);
+    m_advLinkManager->GetQueue()->Enqueue(item);
 
-    advLinkManager->SendAdvPdu();
+    m_advLinkManager->SendAdvPdu();
 
     Time advDelay = MilliSeconds(10);
-    m_advEvent = Simulator::Schedule(m_advInterval + advDelay, &BleBBManager::SendAdvInd, this);
+    m_advEvent =
+        Simulator::Schedule(m_advInterval + advDelay, &BleBBManager::StartAdvertising, this);
+}
+
+void
+BleBBManager::EndAdvertising()
+{
+    NS_LOG_FUNCTION(this);
+    m_advEvent.Cancel();
+    SetActiveLinkManager(nullptr);
+}
+
+void
+BleBBManager::StartScanning()
+{
+    NS_LOG_FUNCTION(this);
+    NS_ASSERT(m_scanLinkManager);
+
+    // SetState(SCANNING);
+    // NS_ASSERT(m_assocManager);
+
+    // WifiScanParams scanParams;
+    // scanParams.ssid = GetSsid();
+    // for (const auto& [id, link] : GetLinks())
+    // {
+    //     WifiScanParams::ChannelList channel{
+    //         (link->phy->HasFixedPhyBand()) ? WifiScanParams::Channel{0, link->phy->GetPhyBand()}
+    //                                        : WifiScanParams::Channel{0, WIFI_PHY_BAND_UNSPECIFIED}};
+
+    //     scanParams.channelList.push_back(channel);
+    // }
+    // if (m_activeProbing)
+    // {
+    //     scanParams.type = WifiScanType::ACTIVE;
+    //     scanParams.probeDelay = MicroSeconds(m_probeDelay->GetValue());
+    //     scanParams.minChannelTime = scanParams.maxChannelTime = m_probeRequestTimeout;
+    // }
+    // else
+    // {
+    //     scanParams.type = WifiScanType::PASSIVE;
+    //     scanParams.maxChannelTime = m_waitBeaconTimeout;
+    // }
+
+    // m_assocManager->StartScanning(std::move(scanParams));
 }
 
 } // namespace ns3

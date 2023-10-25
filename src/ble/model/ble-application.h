@@ -81,8 +81,8 @@ class BleApplication : public Application
      */
     void Sense();
 
-    BleAccessAddress m_destination; //!< Access Address
-    Ptr<NetDevice> m_device;        //!< The BLE Net Device
+    Mac48Address m_destination; //!< MAC Address of the destination device
+    Ptr<NetDevice> m_device;    //!< The BLE Net Device
 
     EventId m_senseEvent;   //!< The event that will fire at m_stopTime to end the application
     Ptr<Socket> m_socket;   //!< The socket for this application. It sends directly to the netdevice

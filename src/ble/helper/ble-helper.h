@@ -154,10 +154,10 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
     /*
      * Setups a broadcast link
      */
-    void CreateBroadcastLink(NetDeviceContainer c,
-                             bool scheduled,
-                             uint32_t nbConnInterval,
-                             bool collAvoid);
+    // void CreateBroadcastLink(NetDeviceContainer c,
+    //                          bool scheduled,
+    //                          uint32_t nbConnInterval,
+    //                          bool collAvoid);
 
     /**
      * \param type the type of the model to set

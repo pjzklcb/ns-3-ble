@@ -47,7 +47,7 @@ BleLinkManager::GetTypeId()
 
 BleLinkManager::BleLinkManager()
     : m_firstTxWindowDone(false),
-      m_currentState(STANDBY),
+      m_state(STANDBY),
       m_expectedRole(STANDBY_ROLE),
       m_advSleepCounter(0),
       m_advSleepMax(10),
@@ -91,14 +91,14 @@ void
 BleLinkManager::SetState(BleLinkManager::State state)
 {
     NS_LOG_FUNCTION(this);
-    m_currentState = state;
+    m_state = state;
 }
 
 BleLinkManager::State
 BleLinkManager::GetState() const
 {
     NS_LOG_FUNCTION(this);
-    return m_currentState;
+    return m_state;
 }
 
 bool
@@ -114,23 +114,23 @@ BleLinkManager::NextState()
     NS_LOG_FUNCTION(this);
 
     BleLinkManager::State nextState = STANDBY;
-    switch (m_currentState)
+    switch (m_state)
     {
-    case STANDBY: // Next state can be STANDBY, ADVERTISER or SCANNER
+    case STANDBY: // Next state can be STANDBY, ADVERTISING or SCANNING
         switch (m_expectedRole)
         {
         case SLAVE_ROLE:
-            nextState = ADVERTISER;
+            nextState = ADVERTISING;
             break;
         case MASTER_ROLE:
-            nextState = SCANNER;
+            nextState = SCANNING;
             break;
         default:
             nextState = STANDBY;
             break;
         }
         break;
-    case ADVERTISER: // Next state can be STANDBY, ADVERTISER or SLAVE
+    case ADVERTISING: // Next state can be STANDBY, ADVERTISING or SLAVE
         switch (m_expectedRole)
         {
         case SLAVE_ROLE:
@@ -140,12 +140,12 @@ BleLinkManager::NextState()
             nextState = STANDBY;
             break;
         default:
-            nextState = ADVERTISER;
+            nextState = ADVERTISING;
             break;
         }
         break;
 
-    case SCANNER: // Next state can be STANDBY, INITIATOR or SCANNER
+    case SCANNING: // Next state can be STANDBY, INITIATOR or SCANNING
         switch (m_expectedRole)
         {
         case SLAVE_ROLE:
@@ -155,7 +155,7 @@ BleLinkManager::NextState()
             nextState = INITIATOR;
             break;
         default:
-            nextState = SCANNER;
+            nextState = SCANNING;
             break;
         }
         break;
@@ -287,7 +287,7 @@ BleLinkManager::SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
 {
     NS_LOG_FUNCTION(this);
     m_expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
-    SetState(BleLinkManager::State::SCANNER);
+    SetState(BleLinkManager::State::SCANNING);
 
     Ptr<BleLink> link = CreateObject<BleLink>();
     link->SetMaster(GetBBManager());
@@ -332,7 +332,7 @@ BleLinkManager::SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
         link->AddSlave(lm->GetBBManager());
 
         lm->m_expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
-        lm->SetState(BleLinkManager::State::SCANNER);
+        lm->SetState(BleLinkManager::State::SCANNING);
 
         lm->SetKeepAliveActive(false);
         lm->SetAdvSleepCounter(counter);
@@ -599,10 +599,10 @@ BleLinkManager::SendNextPdu()
 {
     NS_LOG_FUNCTION(this);
     Time currentTime = Simulator::Now();
-    NS_ASSERT(GetState() != SCANNER); // A scanner cannot send data.
+    NS_ASSERT(GetState() != SCANNING); // A scanner cannot send data.
 
     bool readyForNewData;
-    if (GetState() == ADVERTISER)
+    if (GetState() == ADVERTISING)
     {
         readyForNewData = true; // Advertising will not get ack
     }
@@ -613,7 +613,7 @@ BleLinkManager::SendNextPdu()
 
     if (IsInsideLastTxWindow(currentTime))
     {
-        if (GetCurrentPdu() && (!readyForNewData) && (GetState() != ADVERTISER))
+        if (GetCurrentPdu() && (!readyForNewData) && (GetState() != ADVERTISING))
         {
             // Transmission of a packet failed during the last
             // TX slot, resend this packet first.
@@ -632,18 +632,18 @@ BleLinkManager::SendNextPdu()
                 BleAccessAddress accessAddress = BleAccessAddress::GetBroadcast();
 
                 BleLinkLayerHeader header;
-                if (GetState() == ADVERTISER)
+                if (GetState() == ADVERTISING)
                 {
                     // If advertising, dest address needs to be broadcast address
                     NS_ASSERT(accessAddress == BleAccessAddress::GetBroadcast());
 
-                    header = BleLinkLayerHeader(ADVERTISING);
-                    header.SetPduType(ADV_IND);
+                    header = BleLinkLayerHeader(ADVERTISING_PDU);
+                    header.SetPduType(BleLinkLayerHeader::ADV_IND);
                 }
                 else
                 {
-                    header = BleLinkLayerHeader(DATA);
-                    header.SetLLID(LL_DATA_PDU_START);
+                    header = BleLinkLayerHeader(DATA_PDU);
+                    header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
                     header.SetNESN(m_nextExpectedSeqNum);
                     header.SetSN(m_seqNum);
                     // More data to send
@@ -657,7 +657,7 @@ BleLinkManager::SendNextPdu()
             else
             {
                 // Queue was empty, send dummy packet on broadcast
-                if ((GetState() != ADVERTISER) || NeedToSendAtLeastOne() || GetPeerHasMoreData())
+                if ((GetState() != ADVERTISING) || NeedToSendAtLeastOne() || GetPeerHasMoreData())
                 // Peer has more data,
                 //   so I should answer to him as long as he has data
                 // OR:
@@ -668,10 +668,10 @@ BleLinkManager::SendNextPdu()
                 //   - If I don't answer, connection can be considered lost
                 //   - I need to ack received packet
                 {
-                    BleLinkLayerHeader header = BleLinkLayerHeader(DATA);
+                    BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
                     Ptr<Packet> dummyPacket = Create<Packet>();
                     header.SetLength(0);
-                    header.SetLLID(LL_DATA_PDU_START);
+                    header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
                     header.SetMD(0);
                     SetMyLastMD(0);
                     header.SetNESN(m_nextExpectedSeqNum);
@@ -691,9 +691,9 @@ BleLinkManager::SendNextPdu()
                                    m_bbManager->GetLinkController(),
                                    this);
         }
-        if (GetState() == ADVERTISER)
+        if (GetState() == ADVERTISING)
         {
-            SetState(SCANNER);
+            SetState(SCANNING);
         }
     }
     else
@@ -715,13 +715,13 @@ BleLinkManager::SendAdvPdu()
 
     if (!m_queue->IsEmpty())
     {
-        SetState(ADVERTISER);
+        SetState(ADVERTISING);
         Ptr<BleQueueDiscItem> item = m_queue->Dequeue();
         Ptr<Packet> packet = item->GetPacket();
 
         BleLinkLayerHeader header;
-        header = BleLinkLayerHeader(ADVERTISING);
-        header.SetPduType(ADV_IND);
+        header = BleLinkLayerHeader(ADVERTISING_PDU);
+        header.SetPduType(BleLinkLayerHeader::ADV_IND);
         header.SetLength(packet->GetSize());
         SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
     }
@@ -732,9 +732,9 @@ BleLinkManager::SendAdvPdu()
                                m_bbManager->GetLinkController(),
                                this);
     }
-    if (GetState() == ADVERTISER)
+    if (GetState() == ADVERTISING)
     {
-        SetState(SCANNER);
+        SetState(SCANNING);
     }
 
     // Advertising channel is 37, 38, 39
@@ -811,14 +811,14 @@ BleLinkManager::StartTxWindow()
         }
         else if (m_expectedRole == CONNECTIONLESS_ROLE)
         {
-            if (this->GetState() == SCANNER)
+            if (this->GetState() == SCANNING)
             {
                 if ((!m_queue->IsEmpty()) &&
                     ((m_advSleepCounter == 0) || (m_broadcastCollisionAvoidance == false)))
                 {
                     // Data in Queue to advertise
                     // ==> move to advertiser state, make sure to exit afterwards
-                    this->SetState(ADVERTISER);
+                    this->SetState(ADVERTISING);
                     SendNextPdu();
                 }
                 else
@@ -891,7 +891,7 @@ BleLinkManager::EndTxWindow()
     {
         m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
         m_bbManager->SetActiveLinkManager(0);
-        this->SetState(SCANNER);
+        this->SetState(SCANNING);
     }
     else if (m_bbManager->GetActiveLinkManager() == this)
     {

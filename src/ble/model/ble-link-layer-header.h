@@ -20,8 +20,8 @@
 #ifndef BLE_LINK_LAYER_HEADER_H
 #define BLE_LINK_LAYER_HEADER_H
 
-#include "ns3/header.h"
 #include "ns3/ble-access-address.h"
+#include "ns3/header.h"
 
 namespace ns3
 {
@@ -31,9 +31,9 @@ namespace ns3
  */
 enum BlePhyChannelPduType
 {
-    ADVERTISING,
-    DATA,
-    ISOCHRONOUS
+    ADVERTISING_PDU,
+    DATA_PDU,
+    ISOCHRONOUS_PDU
 };
 
 enum BleLLControlOpcode : uint8_t
@@ -47,41 +47,6 @@ enum BleLLControlOpcode : uint8_t
 };
 
 /**
- * Advertising Physical Channel PDU Type field
- */
-enum BleAdvPduType
-{
-    ADV_IND,
-    ADV_DIRECT_IND,
-    ADV_NONCONN_IND,
-    SCAN_REQ,
-    AUX_SCAN_REQ,
-    SCAN_RSP,
-    CONNECT_IND,
-    AUX_CONNECT_REQ,
-    ADV_SCAN_IND,
-    ADV_EXT_IND,
-    AUX_ADV_IND,
-    AUX_SCAN_RSP,
-    AUX_SYNC_IND,
-    AUX_CHAIN_IND,
-    AUX_SYNC_SUBEVENT_IND,
-    AUX_SYNC_SUBEVENT_RSP,
-    AUX_CONNECT_RSP
-};
-
-/**
- * Data Physical Channel PDU LLID field
- */
-enum BleDataPduLlid
-{
-    // 0b00 is reserved
-    LL_DATA_PDU_CONTINUE = 0b01,
-    LL_DATA_PDU_START,
-    LL_CONTROL_PDU
-};
-
-/**
  * \ingroup ble
  *
  * Implements the BLE Link Layer Header
@@ -89,6 +54,41 @@ enum BleDataPduLlid
 class BleLinkLayerHeader : public Header
 {
   public:
+    /**
+     * Advertising Physical Channel PDU Type field
+     */
+    enum BleAdvPduType
+    {
+        ADV_IND,
+        ADV_DIRECT_IND,
+        ADV_NONCONN_IND,
+        SCAN_REQ,
+        AUX_SCAN_REQ,
+        SCAN_RSP,
+        CONNECT_IND,
+        AUX_CONNECT_REQ,
+        ADV_SCAN_IND,
+        ADV_EXT_IND,
+        AUX_ADV_IND,
+        AUX_SCAN_RSP,
+        AUX_SYNC_IND,
+        AUX_CHAIN_IND,
+        AUX_SYNC_SUBEVENT_IND,
+        AUX_SYNC_SUBEVENT_RSP,
+        AUX_CONNECT_RSP
+    };
+
+    /**
+     * Data Physical Channel PDU LLID field
+     */
+    enum BleDataPduLlid
+    {
+        // 0b00 is reserved
+        LL_DATA_PDU_CONTINUE = 0b01,
+        LL_DATA_PDU_START,
+        LL_CONTROL_PDU
+    };
+
     BleLinkLayerHeader();
     /**
      * Construct a LL header of the given type
@@ -274,8 +274,8 @@ class BleLLPacketHeader : public Header
      * Return the Access Address
      */
     BleAccessAddress GetAccessAddress() const;
-    
-    private:
+
+  private:
     BleAccessAddress m_address; //!< Access Address
 };
 

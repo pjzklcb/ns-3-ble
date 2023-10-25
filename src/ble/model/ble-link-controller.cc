@@ -281,7 +281,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
             packet->PeekHeader(pHeader);
             if (pHeader.GetAccessAddress() != BleAccessAddress::GetBroadcast() ||
                 this->GetBBManager()->GetActiveLinkManager()->GetState() ==
-                    BleLinkManager::State::SCANNER)
+                    BleLinkManager::State::SCANNING)
             {
                 NS_LOG_ERROR(
                     "Reception ERROR: packet arrived with a too high BER. Here addr: "
@@ -300,7 +300,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
             // if (bmh.GetDestAddr() == this->GetNetDevice()->GetAddress16() ||
             //     bmh.GetDestAddr() == Mac16Address("FF:FF"))
             // {
-            if (lm->GetState() == BleLinkManager::State::SCANNER)
+            if (lm->GetState() == BleLinkManager::State::SCANNING)
             {
                 // NS_LOG_INFO("Received an ADVERTISING packet, length = " <<
                 // int(header.GetLength()));
@@ -339,7 +339,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
             //     // Check if I need to send another packet
             //     if (!(lm->GetMyLastMD() == 0 && bmh.GetMD() == 0 && keepAlive))
             //     {
-            //         if (!(lm->GetState() == BleLinkManager::State::SCANNER))
+            //         if (!(lm->GetState() == BleLinkManager::State::SCANNING))
             //         {
             //             Simulator::Schedule(MicroSeconds(T_IFS),
             //                                 &BleLinkManager::SendNextPacket,

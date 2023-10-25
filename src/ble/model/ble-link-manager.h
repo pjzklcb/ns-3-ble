@@ -64,8 +64,8 @@ class BleLinkManager : public Object
     enum State
     {
         STANDBY,
-        ADVERTISER,
-        SCANNER,
+        ADVERTISING,
+        SCANNING,
         INITIATOR,
         SLAVE,
         MASTER
@@ -349,7 +349,7 @@ class BleLinkManager : public Object
 
     EventId m_nextWindow;                 //!< next TxWindow
     EventId m_endOfCurrentWindow;         //!< end of current TxWindow
-    State m_currentState;                 //!< current LL state
+    State m_state;                 //!< current LL state
     Role m_expectedRole;                  //!< expected role of the device in the associated link
     Ptr<BleLink> m_associatedLink;        //!< the associated link
     Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND

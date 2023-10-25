@@ -655,32 +655,32 @@ BleHelper::InstallNetworkApplication(std::string type,
     m_netApp.push_back(factory);
 }
 
-void
-BleHelper::CreateBroadcastLink(NetDeviceContainer c,
-                               bool scheduled,
-                               uint32_t nbConnInterval,
-                               bool collAvoid)
-{
-    NS_LOG_FUNCTION(this);
-    NS_ASSERT(c.GetN() > 1);
-    uint32_t nbOffset = c.GetN() * (c.GetN() + 1) / 2; // offset == number of nodes
+// void
+// BleHelper::CreateBroadcastLink(NetDeviceContainer c,
+//                                bool scheduled,
+//                                uint32_t nbConnInterval,
+//                                bool collAvoid)
+// {
+//     NS_LOG_FUNCTION(this);
+//     NS_ASSERT(c.GetN() > 1);
+//     uint32_t nbOffset = c.GetN() * (c.GetN() + 1) / 2; // offset == number of nodes
 
-    std::list<Ptr<BleBBManager>> otherBBManagers;
-    Ptr<BleNetDevice> netDevice1 = DynamicCast<BleNetDevice>(*c.Begin());
-    Ptr<BleBBManager> instantiatingBBM = netDevice1->GetBBManager();
+//     std::list<Ptr<BleBBManager>> otherBBManagers;
+//     Ptr<BleNetDevice> netDevice1 = DynamicCast<BleNetDevice>(*c.Begin());
+//     Ptr<BleBBManager> instantiatingBBM = netDevice1->GetBBManager();
 
-    for (NetDeviceContainer::Iterator i = c.Begin() + 1; i != c.End(); ++i)
-    {
-        Ptr<NetDevice> netDevice = (*i);
-        Ptr<BleNetDevice> BleND2 = DynamicCast<BleNetDevice>(netDevice);
-        otherBBManagers.push_back(BleND2->GetBBManager());
-    }
-    Ptr<BleLink> link = instantiatingBBM->CreateLinkScheduledMultipleNodes(otherBBManagers,
-                                                                           scheduled,
-                                                                           nbOffset,
-                                                                           nbConnInterval,
-                                                                           collAvoid);
-}
+//     for (NetDeviceContainer::Iterator i = c.Begin() + 1; i != c.End(); ++i)
+//     {
+//         Ptr<NetDevice> netDevice = (*i);
+//         Ptr<BleNetDevice> BleND2 = DynamicCast<BleNetDevice>(netDevice);
+//         otherBBManagers.push_back(BleND2->GetBBManager());
+//     }
+//     Ptr<BleLink> link = instantiatingBBM->CreateLinkScheduledMultipleNodes(otherBBManagers,
+//                                                                            scheduled,
+//                                                                            nbOffset,
+//                                                                            nbConnInterval,
+//                                                                            collAvoid);
+// }
 
 void
 BleHelper::CreateAllLinks(NetDeviceContainer c, bool scheduled, uint32_t nbConnInterval)

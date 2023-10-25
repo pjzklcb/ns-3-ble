@@ -94,7 +94,7 @@ BleLinkLayerHeader::SetRxAdd(bool rxAdd)
     m_rxAdd = rxAdd;
 }
 
-BleAdvPduType
+BleLinkLayerHeader::BleAdvPduType
 BleLinkLayerHeader::GetPduType() const
 {
     return m_pduType;
@@ -149,7 +149,7 @@ BleLinkLayerHeader::GetMD() const
     return m_md;
 }
 
-BleDataPduLlid
+BleLinkLayerHeader::BleDataPduLlid
 BleLinkLayerHeader::GetLLID() const
 {
     return m_llid;
@@ -195,7 +195,7 @@ void
 BleLinkLayerHeader::Serialize(Buffer::Iterator start) const
 {
     uint8_t val = 0;
-    if (m_type == ADVERTISING)
+    if (m_type == ADVERTISING_PDU)
     {
         val |= m_pduType & 0x0f;
         val |= (m_advRfu & 0x01) << 4;
@@ -203,7 +203,7 @@ BleLinkLayerHeader::Serialize(Buffer::Iterator start) const
         val |= (m_txAdd & 0x01) << 6;
         val |= (m_rxAdd & 0x01) << 7;
     }
-    else if (m_type == DATA)
+    else if (m_type == DATA_PDU)
     {
         val |= m_llid & 0x03;
         val |= (m_nesn & 0x01) << 2;
@@ -227,7 +227,7 @@ BleLinkLayerHeader::Deserialize(Buffer::Iterator start)
     Buffer::Iterator i = start;
 
     uint8_t ctrl = i.ReadU8();
-    if (m_type == ADVERTISING)
+    if (m_type == ADVERTISING_PDU)
     {
         m_pduType = BleAdvPduType(ctrl & 0x0f);
         m_advRfu = (ctrl >> 4) & 0x01;
@@ -235,7 +235,7 @@ BleLinkLayerHeader::Deserialize(Buffer::Iterator start)
         m_txAdd = (ctrl >> 6) & 0x01;
         m_rxAdd = (ctrl >> 7) & 0x01;
     }
-    else if (m_type == DATA)
+    else if (m_type == DATA_PDU)
     {
         m_llid = BleDataPduLlid(ctrl & 0x03);
         m_nesn = (ctrl >> 2) & 0x01;

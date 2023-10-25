@@ -55,7 +55,7 @@ BleLink::GetTypeId()
                                           "this is a P2P link",
                                           MULTICAST,
                                           "Not supported in BLE",
-                                          SCANNER,
+                                          SCAN,
                                           "the link is used for scanning"))
             .AddAttribute("ConnInterval",
                           "The connection interval of the link.",
