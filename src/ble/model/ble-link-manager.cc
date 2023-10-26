@@ -49,12 +49,9 @@ BleLinkManager::BleLinkManager()
     : m_firstTxWindowDone(false),
       m_state(STANDBY),
       m_expectedRole(STANDBY_ROLE),
-      m_advSleepCounter(0),
-      m_advSleepMax(10),
-      m_broadcastCollisionAvoidance(true),
-      m_nextExpectedSeqNum(false),
-      m_seqNum(false),
-      m_peerHasMoreData(false),
+      m_nextExpectedSeqNum(0),
+      m_seqNum(0),
+      m_peerHasMoreData(0),
       m_onePacketSend(false),
       m_keepAliveActive(true),
       m_lastUnmappedChannelIndex(0),
@@ -62,6 +59,7 @@ BleLinkManager::BleLinkManager()
       m_advChannelIndex(37)
 {
     NS_LOG_FUNCTION(this);
+    m_advDelayJitter = CreateObject<UniformRandomVariable>();
 
     Ptr<DropTailQueue<BleQueueDiscItem>> buffer = Create<DropTailQueue<BleQueueDiscItem>>();
     buffer->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
@@ -119,10 +117,10 @@ BleLinkManager::NextState()
     case STANDBY: // Next state can be STANDBY, ADVERTISING or SCANNING
         switch (m_expectedRole)
         {
-        case SLAVE_ROLE:
+        case LL_PERIPHERAL_ROLE:
             nextState = ADVERTISING;
             break;
-        case MASTER_ROLE:
+        case LL_CENTRAL_ROLE:
             nextState = SCANNING;
             break;
         default:
@@ -133,10 +131,10 @@ BleLinkManager::NextState()
     case ADVERTISING: // Next state can be STANDBY, ADVERTISING or SLAVE
         switch (m_expectedRole)
         {
-        case SLAVE_ROLE:
+        case LL_PERIPHERAL_ROLE:
             nextState = SLAVE;
             break;
-        case MASTER_ROLE:
+        case LL_CENTRAL_ROLE:
             nextState = STANDBY;
             break;
         default:
@@ -148,10 +146,10 @@ BleLinkManager::NextState()
     case SCANNING: // Next state can be STANDBY, INITIATOR or SCANNING
         switch (m_expectedRole)
         {
-        case SLAVE_ROLE:
+        case LL_PERIPHERAL_ROLE:
             nextState = STANDBY;
             break;
-        case MASTER_ROLE:
+        case LL_CENTRAL_ROLE:
             nextState = INITIATOR;
             break;
         default:
@@ -163,10 +161,10 @@ BleLinkManager::NextState()
     case INITIATOR: // Next state can be STANDBY, INITIATOR or MASTER
         switch (m_expectedRole)
         {
-        case SLAVE_ROLE:
+        case LL_PERIPHERAL_ROLE:
             nextState = STANDBY;
             break;
-        case MASTER_ROLE:
+        case LL_CENTRAL_ROLE:
             nextState = MASTER;
             break;
         default:
@@ -178,10 +176,10 @@ BleLinkManager::NextState()
     case MASTER: // Next state can be STANDBY or MASTER
         switch (m_expectedRole)
         {
-        case SLAVE_ROLE:
+        case LL_PERIPHERAL_ROLE:
             nextState = STANDBY;
             break;
-        case MASTER_ROLE:
+        case LL_CENTRAL_ROLE:
             nextState = MASTER;
             break;
         default:
@@ -211,36 +209,30 @@ BleLinkManager::SetupLink(BleLinkManager::Role myRole,
     SetAssociatedLink(link);
     otherLinkManager->SetAssociatedLink(link);
 
-    m_nextExpectedSeqNum = false;
-    m_seqNum = false;
-    m_lastUnmappedChannelIndex = 0;
-    otherLinkManager->m_nextExpectedSeqNum = false;
-    otherLinkManager->m_seqNum = false;
-    otherLinkManager->m_lastUnmappedChannelIndex = 0;
     // If SLAVE: start advertising in order to find master
     //
     // to start: assume that links are created instantly
     // and receiver is found immediately.
-    if (m_expectedRole == SLAVE_ROLE)
+    if (m_expectedRole == LL_PERIPHERAL_ROLE)
     {
         link->AddSlave(GetBBManager());
         link->SetMaster(otherLinkManager->GetBBManager());
-        link->SetLinkType(BleLink::LinkType::POINT_TO_POINT);
-        otherLinkManager->m_expectedRole = MASTER_ROLE;
+        link->SetLinkType(BleLink::LinkType::POINT_TO_POINT_LINK);
+        otherLinkManager->m_expectedRole = LL_CENTRAL_ROLE;
     }
-    else if (m_expectedRole == MASTER_ROLE)
+    else if (m_expectedRole == LL_CENTRAL_ROLE)
     {
         link->AddSlave(otherLinkManager->GetBBManager());
         link->SetMaster(GetBBManager());
-        link->SetLinkType(BleLink::LinkType::POINT_TO_POINT);
-        otherLinkManager->m_expectedRole = SLAVE_ROLE;
+        link->SetLinkType(BleLink::LinkType::POINT_TO_POINT_LINK);
+        otherLinkManager->m_expectedRole = LL_PERIPHERAL_ROLE;
     }
     else // STANDBY and CONNECTIONLESS can be different,
          // but lets start with connected links
          // For CONNECTIONLESS: use other SetupLink function
     {
         link->SetMaster(GetBBManager());
-        link->SetLinkType(BleLink::LinkType::UNCONNECTED);
+        link->SetLinkType(BleLink::LinkType::UNCONNECTED_LINK);
     }
     link->SetChannel(GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
 
@@ -275,105 +267,156 @@ BleLinkManager::SetupLink(BleLinkManager::Role myRole,
     Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, otherLinkManager);
 }
 
-// Same as above, but now for multiple peers, I will be the slave
-//  keepAlive needs to be disabled on other peers
-//  (this will function as advertisement.)
 void
-BleLinkManager::SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
-                          bool scheduled,
-                          uint32_t nbTxWindowOffset,
-                          uint32_t nbConnectionInterval,
-                          bool collAvoid)
+BleLinkManager::SetupLink(BleLinkManager::Role role)
 {
-    NS_LOG_FUNCTION(this);
-    m_expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
-    SetState(BleLinkManager::State::SCANNING);
+    NS_LOG_FUNCTION(this << role);
+    m_expectedRole = role;
+    NextState();
 
     Ptr<BleLink> link = CreateObject<BleLink>();
-    link->SetMaster(GetBBManager());
     SetAssociatedLink(link);
-
-    int connInterval = nbConnectionInterval; // 3200
-    int txWindowSize = 5000;                 // in Microseconds
-    int txWindowOffset = nbTxWindowOffset * (txWindowSize / 1250 + 1);
-
-    if (!scheduled)
+    link->SetAccessAddress(BleAccessAddress::GetBroadcast());
+    if (m_state == ADVERTISING)
     {
-        Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
-        randT->SetAttribute("Max", DoubleValue(3200));
-        if (!connInterval)
-            connInterval = randT->GetInteger(6, 3200);
-        txWindowOffset = randT->GetInteger(0, connInterval);
+        link->SetLinkType(BleLink::BROADCAST_LINK);
+        link->AddSlave(m_bbManager);
+    }
+    else if (m_state == SCANNING)
+    {
+        link->SetLinkType(BleLink::SCAN_LINK);
+        link->SetMaster(m_bbManager);
     }
 
-    link->SetLinkType(BleLink::LinkType::BROADCAST);
-    link->SetChannel(GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
-    link->SetConnInterval(MicroSeconds(connInterval * 1250));
-    link->SetTxWindowOffset(MicroSeconds(txWindowOffset * 1250));
-    link->SetTxWindowSize(MicroSeconds(txWindowSize));
-    SetKeepAliveActive(false);
+    m_advStart = Simulator::ScheduleNow(&BleLinkManager::StartAdvEvent, this);
+}
 
-    m_nextExpectedSeqNum = false;
-    m_seqNum = false;
-    m_lastUnmappedChannelIndex = 0;
-    uint16_t counter = 1;
-    uint16_t maxCounter = otherLinkManagers.size() + 1;
+void
+BleLinkManager::StartAdvEvent()
+{
+    NS_LOG_FUNCTION(this);
 
-    SetAdvSleepCounter(0);
-    SetMaxAdvSleep(maxCounter);
-    SetAdvCollisionAvoidance(collAvoid);
+    Time advDelay = MicroSeconds(m_advDelayJitter->GetInteger(0, 10000)); // 0 to 10 ms random delay
+    m_advStart = Simulator::Schedule(m_advInterval + advDelay, &BleLinkManager::StartAdvEvent, this);
 
-    for (auto lm : otherLinkManagers)
+    // Advertising channel is 37, 38, 39
+    std::vector<uint8_t> chmap = {37, 38, 39};
+    m_advSubEvent = Simulator::ScheduleNow(&BleLinkManager::StartAdvSubEvent, this, chmap);
+}
+
+void
+BleLinkManager::StartAdvSubEvent(std::vector<uint8_t> chmap)
+{
+    NS_LOG_FUNCTION(this);
+
+    uint8_t ch = chmap.at(0);
+    chmap.erase(chmap.begin());
+
+    m_associatedLink->SetChannel(
+            m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(ch));
+    m_bbManager->GetPhy()->SetChannelIndex(ch);
+    m_bbManager->GetPhy()->SetChannel(
+        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(ch));
+
+    if (chmap.size())
     {
-        lm->SetAssociatedLink(link);
-        lm->m_nextExpectedSeqNum = false;
-        lm->m_seqNum = false;
-        lm->m_lastUnmappedChannelIndex = 0;
-        link->AddSlave(lm->GetBBManager());
+        m_advSubEvent = Simulator::Schedule(MilliSeconds(10), &BleLinkManager::StartAdvSubEvent, this, chmap);
+    }
+    else
+    {
+        m_advEnd = Simulator::Schedule(MilliSeconds(10), &BleLinkManager::EndAdvEvent, this);
+    }
+}
 
-        lm->m_expectedRole = BleLinkManager::Role::CONNECTIONLESS_ROLE;
-        lm->SetState(BleLinkManager::State::SCANNING);
+void
+BleLinkManager::EndAdvEvent()
+{
+    NS_LOG_FUNCTION(this);
+}
 
-        lm->SetKeepAliveActive(false);
-        lm->SetAdvSleepCounter(counter);
-        lm->SetMaxAdvSleep(maxCounter);
-        lm->SetAdvCollisionAvoidance(collAvoid);
-        counter++;
+void
+BleLinkManager::SendAdvPdu(uint8_t channelIndex)
+{
+    NS_LOG_FUNCTION(this);
 
-        Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, lm);
+    m_bbManager->SetActiveLinkManager(nullptr);
+    m_bbManager->SetActiveLinkManager(this);
+
+    if (!m_queue->IsEmpty())
+    {
+        SetState(ADVERTISING);
+        Ptr<const BleQueueDiscItem> item = m_queue->Peek();
+        Ptr<Packet> packet = item->GetPacket();
+
+        BleLinkLayerHeader header;
+        header = BleLinkLayerHeader(ADVERTISING_PDU);
+        header.SetPduType(BleLinkLayerHeader::ADV_IND);
+        header.SetLength(packet->GetSize());
+        SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
     }
 
-    NS_LOG_INFO("For link " << link << " connInterval = " << connInterval * 1250
-                            << "us, txWindowOffset = " << txWindowOffset * 1250
-                            << "us, WindowSize = 5 ms ");
+    if (GetCurrentPdu())
+    {
+        Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
+                               m_bbManager->GetLinkController(),
+                               this);
+    }
+    if (GetState() == ADVERTISING)
+    {
+        SetState(SCANNING);
+    }
+}
 
-    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, this);
+void
+BleLinkManager::SendAdvPdu()
+{
+    NS_LOG_FUNCTION(this);
+
+    m_bbManager->SetActiveLinkManager(nullptr);
+    m_bbManager->SetActiveLinkManager(this);
+
+    if (!m_queue->IsEmpty())
+    {
+        SetState(ADVERTISING);
+        Ptr<BleQueueDiscItem> item = m_queue->Dequeue();
+        Ptr<Packet> packet = item->GetPacket();
+
+        BleLinkLayerHeader header;
+        header = BleLinkLayerHeader(ADVERTISING_PDU);
+        header.SetPduType(BleLinkLayerHeader::ADV_IND);
+        header.SetLength(packet->GetSize());
+        SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
+    }
+
+    if (GetCurrentPdu())
+    {
+        Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
+                               m_bbManager->GetLinkController(),
+                               this);
+    }
+    if (GetState() == ADVERTISING)
+    {
+        SetState(SCANNING);
+    }
+
+    // Advertising channel is 37, 38, 39
+    m_bbManager->GetPhy()->SetChannelIndex(m_advChannelIndex);
+    m_bbManager->GetPhy()->SetChannel(
+        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(m_advChannelIndex++));
+    m_advChannelIndex = (m_advChannelIndex > 39) ? 37 : m_advChannelIndex;
+}
+
+int64_t
+BleLinkManager::AssignStreams(int64_t stream)
+{
+    NS_LOG_FUNCTION(this << stream);
+    m_advDelayJitter->SetStream(stream);
+    return 1;
 }
 
 /*********************
  * GETTERS & SETTERS *
  *********************/
-
-void
-BleLinkManager::SetAdvCollisionAvoidance(bool collAvoid)
-{
-    NS_LOG_FUNCTION(this);
-    m_broadcastCollisionAvoidance = collAvoid;
-}
-
-void
-BleLinkManager::SetAdvSleepCounter(uint16_t cntr)
-{
-    NS_LOG_FUNCTION(this);
-    m_advSleepCounter = cntr;
-}
-
-void
-BleLinkManager::SetMaxAdvSleep(uint16_t maxCounter)
-{
-    NS_LOG_FUNCTION(this);
-    m_advSleepMax = maxCounter;
-}
 
 uint8_t
 BleLinkManager::GetCurrentChannelIndex() const
@@ -476,23 +519,6 @@ BleLinkManager::SetKeepAliveActive(bool keepAliveActive)
     m_keepAliveActive = keepAliveActive;
 }
 
-bool
-BleLinkManager::NeedToSendAtLeastOne()
-{
-    if (m_expectedRole == MASTER_ROLE)
-    {
-        return !m_onePacketSend;
-    }
-    else if (m_expectedRole == SLAVE_ROLE)
-    {
-        return (!m_onePacketSend) && m_keepAliveActive;
-    }
-    else
-    {
-        return false;
-    }
-}
-
 void
 BleLinkManager::SetNESN(bool nesn)
 {
@@ -513,6 +539,39 @@ BleLinkManager::SetHopIncrement(uint8_t hopIncrement)
     m_hopIncrement = hopIncrement;
 }
 
+void
+BleLinkManager::SetMyLastMD(bool md)
+{
+    m_lastMD = md;
+}
+
+bool
+BleLinkManager::GetMyLastMD() const
+{
+    return m_lastMD;
+}
+
+/****************************
+ * END OF GETTERS & SETTERS *
+ ***************************/
+
+bool
+BleLinkManager::NeedToSendAtLeastOne()
+{
+    if (m_expectedRole == LL_CENTRAL_ROLE)
+    {
+        return !m_onePacketSend;
+    }
+    else if (m_expectedRole == LL_PERIPHERAL_ROLE)
+    {
+        return (!m_onePacketSend) && m_keepAliveActive;
+    }
+    else
+    {
+        return false;
+    }
+}
+
 Time
 BleLinkManager::GetNextTxWindowTime() const
 {
@@ -530,18 +589,6 @@ BleLinkManager::GetNextTxWindowTime() const
     NS_LOG_INFO(" Next TX Window in " << nextTXWindow.GetSeconds()
                                       << " my link = " << m_associatedLink);
     return nextTXWindow;
-}
-
-void
-BleLinkManager::SetMyLastMD(bool md)
-{
-    m_lastMD = md;
-}
-
-bool
-BleLinkManager::GetMyLastMD() const
-{
-    return m_lastMD;
 }
 
 bool
@@ -629,27 +676,15 @@ BleLinkManager::SendNextPdu()
                              "Packets left in the queue: "
                              << m_queue->GetCurrentSize());
                 Ptr<Packet> packet = item->GetPacket();
-                BleAccessAddress accessAddress = BleAccessAddress::GetBroadcast();
 
                 BleLinkLayerHeader header;
-                if (GetState() == ADVERTISING)
-                {
-                    // If advertising, dest address needs to be broadcast address
-                    NS_ASSERT(accessAddress == BleAccessAddress::GetBroadcast());
-
-                    header = BleLinkLayerHeader(ADVERTISING_PDU);
-                    header.SetPduType(BleLinkLayerHeader::ADV_IND);
-                }
-                else
-                {
-                    header = BleLinkLayerHeader(DATA_PDU);
-                    header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
-                    header.SetNESN(m_nextExpectedSeqNum);
-                    header.SetSN(m_seqNum);
-                    // More data to send
-                    header.SetMD(!m_queue->IsEmpty());
-                    SetMyLastMD(!m_queue->IsEmpty());
-                }
+                header = BleLinkLayerHeader(DATA_PDU);
+                header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
+                header.SetNESN(m_nextExpectedSeqNum);
+                header.SetSN(m_seqNum);
+                // More data to send
+                header.SetMD(!m_queue->IsEmpty());
+                SetMyLastMD(!m_queue->IsEmpty());
                 header.SetLength(packet->GetSize());
                 SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
                 m_onePacketSend = true;
@@ -657,7 +692,7 @@ BleLinkManager::SendNextPdu()
             else
             {
                 // Queue was empty, send dummy packet on broadcast
-                if ((GetState() != ADVERTISING) || NeedToSendAtLeastOne() || GetPeerHasMoreData())
+                if (NeedToSendAtLeastOne() || GetPeerHasMoreData())
                 // Peer has more data,
                 //   so I should answer to him as long as he has data
                 // OR:
@@ -679,9 +714,6 @@ BleLinkManager::SendNextPdu()
                     SetCurrentPdu(Create<BlePhyChannelPdu>(dummyPacket, header));
                     m_onePacketSend = true;
                 }
-                else
-                {
-                }
             }
         }
 
@@ -691,10 +723,6 @@ BleLinkManager::SendNextPdu()
                                    m_bbManager->GetLinkController(),
                                    this);
         }
-        if (GetState() == ADVERTISING)
-        {
-            SetState(SCANNING);
-        }
     }
     else
     {
@@ -703,45 +731,6 @@ BleLinkManager::SendNextPdu()
 
         m_bbManager->SetActiveLinkManager(0);
     }
-}
-
-void
-BleLinkManager::SendAdvPdu()
-{
-    NS_LOG_FUNCTION(this);
-
-    m_bbManager->SetActiveLinkManager(nullptr);
-    m_bbManager->SetActiveLinkManager(this);
-
-    if (!m_queue->IsEmpty())
-    {
-        SetState(ADVERTISING);
-        Ptr<BleQueueDiscItem> item = m_queue->Dequeue();
-        Ptr<Packet> packet = item->GetPacket();
-
-        BleLinkLayerHeader header;
-        header = BleLinkLayerHeader(ADVERTISING_PDU);
-        header.SetPduType(BleLinkLayerHeader::ADV_IND);
-        header.SetLength(packet->GetSize());
-        SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
-    }
-
-    if (GetCurrentPdu())
-    {
-        Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
-                               m_bbManager->GetLinkController(),
-                               this);
-    }
-    if (GetState() == ADVERTISING)
-    {
-        SetState(SCANNING);
-    }
-
-    // Advertising channel is 37, 38, 39
-    m_bbManager->GetPhy()->SetChannelIndex(m_advChannelIndex);
-    m_bbManager->GetPhy()->SetChannel(
-        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(m_advChannelIndex++));
-    m_advChannelIndex = (m_advChannelIndex > 39) ? 37 : m_advChannelIndex;
 }
 
 void
@@ -799,11 +788,11 @@ BleLinkManager::StartTxWindow()
 
         PrepareNextTxWindow();
         ManageChannelSelection();
-        if (m_expectedRole == MASTER_ROLE)
+        if (m_expectedRole == LL_CENTRAL_ROLE)
         {
             SendNextPdu();
         }
-        else if (m_expectedRole == SLAVE_ROLE)
+        else if (m_expectedRole == LL_PERIPHERAL_ROLE)
         {
             Simulator::ScheduleNow(&BleLinkController::PrepareForReception,
                                    m_bbManager->GetLinkController(),
@@ -813,8 +802,7 @@ BleLinkManager::StartTxWindow()
         {
             if (this->GetState() == SCANNING)
             {
-                if ((!m_queue->IsEmpty()) &&
-                    ((m_advSleepCounter == 0) || (m_broadcastCollisionAvoidance == false)))
+                if (!m_queue->IsEmpty())
                 {
                     // Data in Queue to advertise
                     // ==> move to advertiser state, make sure to exit afterwards
@@ -826,14 +814,6 @@ BleLinkManager::StartTxWindow()
                     Simulator::ScheduleNow(&BleLinkController::PrepareForReception,
                                            m_bbManager->GetLinkController(),
                                            this);
-                }
-                if (m_advSleepCounter == m_advSleepMax)
-                {
-                    m_advSleepCounter = 0;
-                }
-                else
-                {
-                    m_advSleepCounter++;
                 }
             }
             else
@@ -887,11 +867,11 @@ BleLinkManager::EndTxWindow()
     {
         m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
     }
-    else if (this->m_expectedRole == CONNECTIONLESS_ROLE)
+    else if (m_expectedRole == CONNECTIONLESS_ROLE)
     {
         m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
         m_bbManager->SetActiveLinkManager(0);
-        this->SetState(SCANNING);
+        SetState(SCANNING);
     }
     else if (m_bbManager->GetActiveLinkManager() == this)
     {

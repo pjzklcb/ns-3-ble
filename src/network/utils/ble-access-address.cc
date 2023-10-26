@@ -69,8 +69,8 @@ Ptr<UniformRandomVariable> BleAccessAddress::m_random = CreateObject<UniformRand
 
 BleAccessAddress::BleAccessAddress()
 {
-    NS_LOG_FUNCTION(this);
-    std::memset(m_address, uint32_t(m_random->GetInteger(0, 4294967295)), 4);
+    NS_LOG_FUNCTION(this);    
+    std::memset(m_address, static_cast<uint32_t>(m_random->GetInteger(0, 4294967295)), 4);
 }
 
 BleAccessAddress::BleAccessAddress(const char* str)
@@ -103,6 +103,14 @@ BleAccessAddress::BleAccessAddress(const char* str)
         str++;
     }
     NS_ASSERT(i == 4);
+}
+
+int64_t
+BleAccessAddress::AssignStreams(int64_t stream)
+{
+    NS_LOG_FUNCTION(this << stream);
+    m_random->SetStream(stream);
+    return 1;
 }
 
 void

@@ -89,6 +89,7 @@ BleBBManager::BleBBManager()
     : m_enableAdvGeneration(false)
 {
     NS_LOG_FUNCTION(this);
+    m_advDelayJitter = CreateObject<UniformRandomVariable>();
 }
 
 BleBBManager::BleBBManager(Ptr<BleNetDevice> device)
@@ -133,7 +134,7 @@ BleBBManager::DoInitialize()
 
     // Creating advertising LinkManager
     Ptr<BleLink> advLink = CreateObject<BleLink>();
-    advLink->SetLinkType(BleLink::BROADCAST);
+    advLink->SetLinkType(BleLink::BROADCAST_LINK);
     advLink->SetAccessAddress(BleAccessAddress::GetBroadcast());
 
     m_advLinkManager = CreateObject<BleLinkManager>();
@@ -155,7 +156,7 @@ BleBBManager::DoInitialize()
 
     // Creating scanning LinkManager
     Ptr<BleLink> scanLink = CreateObject<BleLink>();
-    scanLink->SetLinkType(BleLink::SCAN);
+    scanLink->SetLinkType(BleLink::SCAN_LINK);
     scanLink->SetAccessAddress(BleAccessAddress::GetBroadcast());
 
     m_scanLinkManager = CreateObject<BleLinkManager>();
@@ -205,8 +206,10 @@ int64_t
 BleBBManager::AssignStreams(int64_t stream)
 {
     NS_LOG_FUNCTION(this << stream);
-    m_advJitter->SetStream(stream);
-    return 1;
+    int64_t currentStream = stream;
+    m_advJitter->SetStream(currentStream++);
+    m_advDelayJitter->SetStream(currentStream);
+    return 2;
 }
 
 /**********************
@@ -550,6 +553,32 @@ BleBBManager::HandlePacket()
 }
 
 void
+BleBBManager::SetupAdvEvent()
+{
+    NS_LOG_FUNCTION(this);
+
+    // Creating advertising LinkManager
+    Ptr<BleLinkManager> advLinkManager = CreateObject<BleLinkManager>();
+    advLinkManager->SetBBManager(this);
+    advLinkManager->SetupLink(BleLinkManager::LL_PERIPHERAL_ROLE);
+    SetActiveLinkManager(advLinkManager);
+
+    uint8_t buffer[6];
+    GetAddress().CopyTo(buffer);
+    std::reverse(std::begin(buffer), std::end(buffer));
+    uint8_t flags[3] = {0x02, 0x01, 0x1a};
+    uint8_t txTempLevel[3] = {0x02, 0x0a, 0x07};
+    uint8_t data[12];
+    std::copy(buffer, buffer + 6, data);
+    std::copy(flags, flags + 3, data + 6);
+    std::copy(txTempLevel, txTempLevel + 3, data + 9);
+    Ptr<Packet> packet = Create<Packet>(data, 12);
+
+    Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, BleAccessAddress::GetBroadcast());
+    advLinkManager->GetQueue()->Enqueue(item);
+}
+
+void
 BleBBManager::StartAdvertising()
 {
     NS_LOG_FUNCTION(this);
@@ -571,7 +600,7 @@ BleBBManager::StartAdvertising()
 
     m_advLinkManager->SendAdvPdu();
 
-    Time advDelay = MilliSeconds(10);
+    Time advDelay = MicroSeconds(m_advDelayJitter->GetInteger(0, 10000)); // 0 to 10 ms random delay
     m_advEvent =
         Simulator::Schedule(m_advInterval + advDelay, &BleBBManager::StartAdvertising, this);
 }
@@ -599,7 +628,8 @@ BleBBManager::StartScanning()
     // {
     //     WifiScanParams::ChannelList channel{
     //         (link->phy->HasFixedPhyBand()) ? WifiScanParams::Channel{0, link->phy->GetPhyBand()}
-    //                                        : WifiScanParams::Channel{0, WIFI_PHY_BAND_UNSPECIFIED}};
+    //                                        : WifiScanParams::Channel{0,
+    //                                        WIFI_PHY_BAND_UNSPECIFIED}};
 
     //     scanParams.channelList.push_back(channel);
     // }

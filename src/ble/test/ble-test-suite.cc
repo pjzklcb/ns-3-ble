@@ -192,7 +192,7 @@ BleTestCase2::DoRun(void)
         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))
             ->GetBBManager()
             ->CreateLink(DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
-                         BleLinkManager::Role::MASTER_ROLE);
+                         BleLinkManager::Role::LL_CENTRAL_ROLE);
 
     NS_TEST_ASSERT_MSG_EQ(true, true, "true doesn't equal true for some reason");
 
@@ -205,8 +205,8 @@ BleTestCase2::DoRun(void)
         true,
         "Addition of link 2 on dev1 failed");
     NS_TEST_ASSERT_MSG_EQ(link2->GetLinkType(),
-                          BleLink::LinkType::POINT_TO_POINT,
-                          "Link 2 is not a POINT_TO_POINT link");
+                          BleLink::LinkType::POINT_TO_POINT_LINK,
+                          "Link 2 is not a POINT_TO_POINT_LINK link");
 
     NS_TEST_ASSERT_MSG_EQ(
         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))
@@ -221,7 +221,7 @@ BleTestCase2::DoRun(void)
                         &BleBBManager::CreateLink,
                         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))->GetBBManager(),
                         DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
-                        BleLinkManager::Role::SLAVE_ROLE);
+                        BleLinkManager::Role::LL_PERIPHERAL_ROLE);
     // Result:
     //  dev0 should be involved in 2 links now
     //  dev1 should be involved in 2 links now
@@ -351,7 +351,7 @@ BleTestCase3::DoRun(void)
         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))
             ->GetBBManager()
             ->CreateLink(DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
-                         BleLinkManager::Role::MASTER_ROLE);
+                         BleLinkManager::Role::LL_CENTRAL_ROLE);
 
     NS_TEST_ASSERT_MSG_EQ(true, true, "true doesn't equal true for some reason");
 
@@ -364,8 +364,8 @@ BleTestCase3::DoRun(void)
         true,
         "Addition of link 2 on dev1 failed");
     NS_TEST_ASSERT_MSG_EQ(link2->GetLinkType(),
-                          BleLink::LinkType::POINT_TO_POINT,
-                          "Link 2 is not a POINT_TO_POINT link");
+                          BleLink::LinkType::POINT_TO_POINT_LINK,
+                          "Link 2 is not a POINT_TO_POINT_LINK link");
 
     NS_TEST_ASSERT_MSG_EQ(
         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))

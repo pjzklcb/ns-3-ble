@@ -76,8 +76,8 @@ class BleLinkManager : public Object
      */
     enum Role
     {
-        SLAVE_ROLE,
-        MASTER_ROLE,
+        LL_PERIPHERAL_ROLE,
+        LL_CENTRAL_ROLE,
         STANDBY_ROLE,
         CONNECTIONLESS_ROLE
     };
@@ -120,19 +120,36 @@ class BleLinkManager : public Object
                    uint32_t nbTxWindowOffset,
                    uint32_t nbConnectionInterval);
     /**
-     * Setup a Link to multiple receivers as a master role.
+     * Setup a link for advertising or scanning.
      *
-     * \param otherLinkManager the link manager of the peer device
-     * \param scheduled whether the connection parameters are preset or not
-     * \param nbTxWindowOffset transmitWindowOffset
-     * \param nbConnectionInterval connInterval
-     * \param collAvoid collision avoidance offset
+     * \param role the expected role of the device
      */
-    void SetupLink(std::vector<Ptr<BleLinkManager>> otherLinkManagers,
-                   bool scheduled,
-                   uint32_t nbTxWindowOffset,
-                   uint32_t nbConnectionInterval,
-                   bool collAvoid);
+    void SetupLink(Role role);
+    /**
+     * Start advertising event.
+     */
+    void StartAdvEvent();
+    /**
+     * Start an advertising subevent on a particular channel.
+     *
+     * \param channelIndex the index of the advertising channel to be used
+     */
+    void StartAdvSubEvent(std::vector<uint8_t> chmap);
+    /**
+     * Terminate advertising event.
+     */
+    void EndAdvEvent();
+    /**
+     * Transmit an advertising PDU.
+     *
+     * \param channelIndex the index of the channel to send advertising PDU
+     */
+    void SendAdvPdu(uint8_t channelIndex);
+    /**
+     * Transmit an advertising PDU.
+     */
+    void SendAdvPdu();
+
     /**
      * \return whether the link manager associated with a link or not
      */
@@ -237,15 +254,22 @@ class BleLinkManager : public Object
      * Transmit the next PDU.
      */
     void SendNextPdu();
-    /**
-     * Transmit an advertising PDU.
-     */
-    void SendAdvPdu();
 
     /**
-     *
+     * Deal with the Link Layer when a transmission is finished.
      */
     void HandleTxDone();
+
+    /**
+     * Assign a fixed random variable stream number to the random variables
+     * used by this model.  Return the number of streams (possibly zero) that
+     * have been assigned.
+     *
+     * \param stream first stream index to use
+     *
+     * \return the number of stream indices assigned by this model
+     */
+    int64_t AssignStreams(int64_t stream);
 
     /**
      * \param md the MD bit of the received PDU
@@ -320,19 +344,6 @@ class BleLinkManager : public Object
      */
     uint8_t GetCurrentChannelIndex() const;
 
-    /**
-     * \param cntr
-     */
-    void SetAdvSleepCounter(uint16_t cntr);
-    /**
-     * \param maxCounter
-     */
-    void SetMaxAdvSleep(uint16_t maxCounter);
-    /**
-     * \param collAvoid
-     */
-    void SetAdvCollisionAvoidance(bool collAvoid);
-
   private:
     void DoDispose() override;
 
@@ -342,25 +353,24 @@ class BleLinkManager : public Object
     Ptr<BlePhyChannelPdu> m_currentPdu;           //!< the PDU to be transmitted next
     bool m_currentIsDummy;                        //!< true if there is no data in the current PDU
 
+    EventId m_advStart;    //!< advertising start
+    EventId m_advEnd;      //!< advertising end
+    EventId m_advSubEvent; //!< advertising subevent on a particular channel
+    Time m_advInterval;    //!< advertising interval
+    Ptr<UniformRandomVariable>
+        m_advDelayJitter; //!< UniformRandomVariable used to randomize the advDelay time
+
     bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
                               //!< establishment.
                               //!< This value is set to false by SetLastTimeConnectionEstablished(),
                               //!< and set to true by SetLastTxWindowTime()
-
-    EventId m_nextWindow;                 //!< next TxWindow
+    EventId m_nextWindow;     //!< next TxWindow
     EventId m_endOfCurrentWindow;         //!< end of current TxWindow
-    State m_state;                 //!< current LL state
+    State m_state;                        //!< current LL state
     Role m_expectedRole;                  //!< expected role of the device in the associated link
     Ptr<BleLink> m_associatedLink;        //!< the associated link
     Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
     Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
-
-    uint16_t m_advSleepCounter; //!< Keeps track of the number of advertising events in which this
-                                //!< link manager cannot send a packet.
-                                //!< Only valid if broadcastCollisionAvoidance is enabled.
-    uint16_t m_advSleepMax; //!< max number of advertising events in which this link manager cannot
-                            //!< send a packet
-    bool m_broadcastCollisionAvoidance; //!<
 
     /// Local flow control parameters
     bool m_nextExpectedSeqNum; //!< next expected sequence number in local

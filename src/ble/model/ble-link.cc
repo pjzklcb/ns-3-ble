@@ -45,17 +45,15 @@ BleLink::GetTypeId()
             .AddConstructor<BleLink>()
             .AddAttribute("LinkType",
                           "The current type of the link.",
-                          EnumValue(UNCONNECTED),
+                          EnumValue(UNCONNECTED_LINK),
                           MakeEnumAccessor(&BleLink::m_currentLinkType),
-                          MakeEnumChecker(UNCONNECTED,
+                          MakeEnumChecker(UNCONNECTED_LINK,
                                           "the link is unconnected",
-                                          BROADCAST,
+                                          BROADCAST_LINK,
                                           "the link is used for broadcast",
-                                          POINT_TO_POINT,
+                                          POINT_TO_POINT_LINK,
                                           "this is a P2P link",
-                                          MULTICAST,
-                                          "Not supported in BLE",
-                                          SCAN,
+                                          SCAN_LINK,
                                           "the link is used for scanning"))
             .AddAttribute("ConnInterval",
                           "The connection interval of the link.",
@@ -114,7 +112,7 @@ BleLink::~BleLink()
 }
 
 BleLink::LinkType
-BleLink::GetLinkType()
+BleLink::GetLinkType() const
 {
     NS_LOG_FUNCTION(this);
     return m_currentLinkType;
@@ -155,7 +153,7 @@ BleLink::SetChannel(Ptr<SpectrumChannel> channel)
 }
 
 Ptr<SpectrumChannel>
-BleLink::GetChannel()
+BleLink::GetChannel() const
 {
     return m_channel;
 }
@@ -180,13 +178,13 @@ BleLink::SetMaster(Ptr<BleBBManager> bleBBManager)
 }
 
 Ptr<BleBBManager>
-BleLink::GetMaster()
+BleLink::GetMaster() const
 {
     return m_master;
 }
 
 std::list<Ptr<BleBBManager>>
-BleLink::GetLinkedDevices()
+BleLink::GetLinkedDevices() const
 {
     std::list<Ptr<BleBBManager>> all_devices = m_slaves;
     all_devices.push_back(m_master);
@@ -195,7 +193,7 @@ BleLink::GetLinkedDevices()
 }
 
 Ptr<BleBBManager>
-BleLink::GetLinkedDevice(Address addr)
+BleLink::GetLinkedDevice(Address addr) const
 {
     NS_LOG_FUNCTION(this);
     for (Ptr<BleBBManager> bbm : GetLinkedDevices())

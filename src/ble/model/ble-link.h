@@ -47,11 +47,10 @@ class BleLink : public Object
      */
     enum LinkType
     {
-        UNCONNECTED,
-        POINT_TO_POINT,
-        BROADCAST,
-        MULTICAST, // Not Supported in BLE
-        SCAN
+        UNCONNECTED_LINK,
+        POINT_TO_POINT_LINK,
+        BROADCAST_LINK,
+        SCAN_LINK
     };
 
     BleLink();
@@ -68,7 +67,7 @@ class BleLink : public Object
     /**
      * \return the type of the link
      */
-    LinkType GetLinkType();
+    LinkType GetLinkType() const;
 
     /**
      * Assign the Access Address of the link.
@@ -96,21 +95,21 @@ class BleLink : public Object
     /**
      * \return the MASTER's baseband manager
      */
-    Ptr<BleBBManager> GetMaster();
+    Ptr<BleBBManager> GetMaster() const;
 
     /**
      * Get the list of devices associated to the link.
      *
      * \return the list of baseband managers of the linked devices
      */
-    std::list<Ptr<BleBBManager>> GetLinkedDevices();
+    std::list<Ptr<BleBBManager>> GetLinkedDevices() const;
     /**
      * Return the baseband manager of the linked device based on the address.
      *
      * \param addr the address of the linked device
      * \return the baseband manager of the linked device
      */
-    Ptr<BleBBManager> GetLinkedDevice(Address addr);
+    Ptr<BleBBManager> GetLinkedDevice(Address addr) const;
 
     /**
      * Set the used channel.
@@ -121,7 +120,7 @@ class BleLink : public Object
     /**
      * \return the used channel
      */
-    Ptr<SpectrumChannel> GetChannel();
+    Ptr<SpectrumChannel> GetChannel() const;
 
     /**
      * \param connInterval the connection interval

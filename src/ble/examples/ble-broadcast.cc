@@ -57,21 +57,21 @@ main(int argc, char** argv)
 {
     int nbIterations = 1;
     double length = 30;           //<! Square room with length as distance
-    int pktsize = 12;             //!< Size of packtets, in bytes
-    int duration = 110;           //<! Duration of the simulation in seconds
-    int packetSendDuration = 100; //<! Time during which new packets should be quied
+    // int pktsize = 12;             //!< Size of packtets, in bytes
+    int duration = 30;           //<! Duration of the simulation in seconds
+    // int packetSendDuration = 100; //<! Time during which new packets should be quied
     bool verbose = false;         // Enable logging
     bool dynamic = false;         // Wether the nodes are moving yes or no
-    bool scheduled = true;        // Schedule the TX windows instead of random parameters.
-    bool broadcastAvoidCollisions = true;
+    // bool scheduled = true;        // Schedule the TX windows instead of random parameters.
+    // bool broadcastAvoidCollisions = true;
     // Try to avoid 2 nodes being in advertising mode at the same time
     uint32_t nNodes = 5; // Number of nodes
-    uint32_t nbConnInterval = 3200;
+    // uint32_t nbConnInterval = 3200;
     // [MAX 3200]  nbConnInterval*1,25ms = size of connection interval.
     // if nbConnInterval = 0, each link will get a random conn interval
-    int interval = 4 * nNodes; //!< Time between two packets from the same node
+    // int interval = 4 * nNodes; //!< Time between two packets from the same node
                                //(for good results, should be larger than nNodes*nbConnInterval(s)
-    Ptr<OutputStreamWrapper> m_stream = 0; // Stream for waterfallcurve
+    // Ptr<OutputStreamWrapper> m_stream = 0; // Stream for waterfallcurve
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
 
     CommandLine cmd;
@@ -119,39 +119,15 @@ main(int argc, char** argv)
         NetDeviceContainer bleNetDevices;
         bleNetDevices = helper.Install(bleNodes);
 
-        // Set addresses
-        for (uint32_t nodeI = 0; nodeI < nNodes; nodeI++)
-        {
-            std::stringstream stream;
-            stream << std::hex << nodeI + 1;
-            std::string s(stream.str());
-            while (s.size() < 8)
-                s.insert(0, 1, '0');
-            s.insert(2, 1, ':');
-            s.insert(5, 1, ':');
-            s.insert(8, 1, ':');
-            const char* buffer = s.c_str();
-            DynamicCast<BleNetDevice>(bleNetDevices.Get(nodeI))
-                ->SetAddress(BleAccessAddress(buffer));
-            NS_LOG(
-                LOG_INFO,
-                "address = " << DynamicCast<BleNetDevice>(bleNetDevices.Get(nodeI))->GetAddress());
-        }
-
         // Create links between the nodes
         // helper.CreateAllLinks (bleNetDevices, scheduled, nbConnInterval);
-        // helper.CreateBroadcastLink (bleNetDevices, scheduled, nbConnInterval);
-        helper.CreateBroadcastLink(bleNetDevices,
-                                   scheduled,
-                                   nbConnInterval,
-                                   broadcastAvoidCollisions);
 
-        ApplicationContainer apps = helper.GenerateBroadcastTraffic(randT,
-                                                                    bleNodes,
-                                                                    pktsize,
-                                                                    0,
-                                                                    packetSendDuration,
-                                                                    interval);
+        // ApplicationContainer apps = helper.GenerateBroadcastTraffic(randT,
+        //                                                             bleNodes,
+        //                                                             pktsize,
+        //                                                             0,
+        //                                                             packetSendDuration,
+        //                                                             interval);
 
         // Tracing
         helper.EnablePcap("ble-broadcast", bleNetDevices);

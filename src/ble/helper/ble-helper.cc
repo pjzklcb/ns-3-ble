@@ -697,7 +697,7 @@ BleHelper::CreateAllLinks(NetDeviceContainer c, bool scheduled, uint32_t nbConnI
             Ptr<BleNetDevice> BleND2 = DynamicCast<BleNetDevice>(netDevice2);
             Ptr<BleLink> link2 =
                 BleND1->GetBBManager()->CreateLinkScheduled(BleND2->GetBBManager(),
-                                                            BleLinkManager::Role::MASTER_ROLE,
+                                                            BleLinkManager::Role::LL_CENTRAL_ROLE,
                                                             scheduled,
                                                             nbOffset,
                                                             nbConnInterval);
