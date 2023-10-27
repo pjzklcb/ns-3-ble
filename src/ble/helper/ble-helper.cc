@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Authors: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Authors: Pan Jinzhe <pjzklcb@gmail.com>
  */
 #include "ble-helper.h"
 
@@ -42,10 +41,10 @@ namespace ns3
 NS_LOG_COMPONENT_DEFINE("BleHelper");
 
 /**
- * @brief Output an ascii line representing the Transmit event (with context)
- * @param stream the output stream
- * @param context the context
- * @param p the packet
+ * \brief Output an ascii line representing the Transmit event (with context)
+ * \param stream the output stream
+ * \param context the context
+ * \param p the packet
  */
 static void
 AsciiBleMacTransmitSinkWithContext(Ptr<OutputStreamWrapper> stream,
@@ -57,9 +56,9 @@ AsciiBleMacTransmitSinkWithContext(Ptr<OutputStreamWrapper> stream,
 }
 
 /**
- * @brief Output an ascii line representing the Transmit event (without context)
- * @param stream the output stream
- * @param p the packet
+ * \brief Output an ascii line representing the Transmit event (without context)
+ * \param stream the output stream
+ * \param p the packet
  */
 static void
 AsciiBleMacTransmitSinkWithoutContext(Ptr<OutputStreamWrapper> stream, Ptr<const Packet> p)
@@ -78,15 +77,14 @@ BleHelper::BleHelper()
     Ptr<ConstantSpeedPropagationDelayModel> delayModel =
         CreateObject<ConstantSpeedPropagationDelayModel>();
     m_channel->SetPropagationDelayModel(delayModel);
-    m_spectrumModel = 0;
     ConstructAllChannels();
 }
 
 BleHelper::~BleHelper()
 {
     m_channel->Dispose();
-    m_channel = 0;
-    m_spectrumModel = 0;
+    m_channel = nullptr;
+    m_spectrumModel = nullptr;
 }
 
 void
@@ -109,8 +107,6 @@ BleHelper::EnableLogComponents()
         LogComponentEnable("BlePhy", LOG_LEVEL_ALL);
         LogComponentEnable("BleApplication", LOG_LEVEL_ALL);
         LogComponentEnable("BleHelper", LOG_LEVEL_ALL);
-        // LogComponentEnable ("BleMacHeader", LOG_LEVEL_ALL);
-        // LogComponentEnable ("BleSpectrumSignalParameters", LOG_LEVEL_ALL);
     }
     else if (enableWarn)
     {
@@ -120,7 +116,6 @@ BleHelper::EnableLogComponents()
         LogComponentEnable("BleLinkController", LOG_LEVEL_WARN);
         LogComponentEnable("BleBBManager", LOG_LEVEL_WARN);
         LogComponentEnable("BleLinkManager", LOG_LEVEL_WARN);
-        // LogComponentEnable ("BleLinkManager", LOG_FUNCTION);
         LogComponentEnable("BleLink", LOG_LEVEL_WARN);
         LogComponentEnable("BlePhy", LOG_LEVEL_WARN);
         LogComponentEnable("BleApplication", LOG_LEVEL_WARN);
@@ -134,14 +129,11 @@ BleHelper::EnableLogComponents()
         LogComponentEnable("BleLinkController", LOG_LEVEL_INFO);
         LogComponentEnable("BleBBManager", LOG_LEVEL_INFO);
         LogComponentEnable("BleLinkManager", LOG_LEVEL_INFO);
-        // LogComponentEnable ("BleLinkManager", LOG_FUNCTION);
         LogComponentEnable("BleLinkManager", LOG_LOGIC);
         LogComponentEnable("BleLink", LOG_LEVEL_INFO);
         LogComponentEnable("BlePhy", LOG_LEVEL_INFO);
         LogComponentEnable("BleApplication", LOG_LEVEL_INFO);
         LogComponentEnable("BleHelper", LOG_LEVEL_INFO);
-        // LogComponentEnable ("BleMacHeader", LOG_LEVEL_ALL);
-        // LogComponentEnable ("BleSpectrumSignalParameters", LOG_LEVEL_ALL);
     }
 }
 
@@ -203,7 +195,7 @@ BleHelper::Install(NodeContainer c)
         phy->SetMobility(nodeI->GetObject<MobilityModel>());
 
         // Create Baseband Manager
-        Ptr<BleBBManager> bbManager = CreateObject<BleBBManager>();
+        Ptr<BleBBManager> bbManager = m_bbManager.Create<BleBBManager>();
         bbManager->SetAddress(Mac48Address::Allocate());
 
         // Create Link Controller
@@ -654,33 +646,6 @@ BleHelper::InstallNetworkApplication(std::string type,
     factory.Set(n7, v7);
     m_netApp.push_back(factory);
 }
-
-// void
-// BleHelper::CreateBroadcastLink(NetDeviceContainer c,
-//                                bool scheduled,
-//                                uint32_t nbConnInterval,
-//                                bool collAvoid)
-// {
-//     NS_LOG_FUNCTION(this);
-//     NS_ASSERT(c.GetN() > 1);
-//     uint32_t nbOffset = c.GetN() * (c.GetN() + 1) / 2; // offset == number of nodes
-
-//     std::list<Ptr<BleBBManager>> otherBBManagers;
-//     Ptr<BleNetDevice> netDevice1 = DynamicCast<BleNetDevice>(*c.Begin());
-//     Ptr<BleBBManager> instantiatingBBM = netDevice1->GetBBManager();
-
-//     for (NetDeviceContainer::Iterator i = c.Begin() + 1; i != c.End(); ++i)
-//     {
-//         Ptr<NetDevice> netDevice = (*i);
-//         Ptr<BleNetDevice> BleND2 = DynamicCast<BleNetDevice>(netDevice);
-//         otherBBManagers.push_back(BleND2->GetBBManager());
-//     }
-//     Ptr<BleLink> link = instantiatingBBM->CreateLinkScheduledMultipleNodes(otherBBManagers,
-//                                                                            scheduled,
-//                                                                            nbOffset,
-//                                                                            nbConnInterval,
-//                                                                            collAvoid);
-// }
 
 void
 BleHelper::CreateAllLinks(NetDeviceContainer c, bool scheduled, uint32_t nbConnInterval)

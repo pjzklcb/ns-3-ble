@@ -10,6 +10,7 @@
 *.cwnd
 *.dat
 *.log
+*.log.swp
 *.mob
 *.pcap
 *.csv

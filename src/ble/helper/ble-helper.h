@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Brecht Reynders <brecht.reynders@esat.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_HELPER_H
@@ -103,14 +102,20 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
      * \param channelName the channel name
      */
     void SetChannel(std::string channelName);
-
-    void SetChannelAttribute(std::string n1, const AttributeValue& v1);
-
     /**
      * \brief Get the channel associated to this helper
      * \returns the channel
      */
     Ptr<SpectrumChannel> GetChannel(void);
+
+    /**
+     * \tparam Args \deduced Template type parameter pack for the sequence of name-value pairs.
+     * \param args A sequence of name-value pairs of the attributes to set.
+     *
+     * All the attributes specified in this method should exist in the baseband manager.
+     */
+    template <typename... Args>
+    void SetBBManagerAttribute(Args&&... args);
 
     /**
      * \brief Add mobility model to a physical device
@@ -125,6 +130,12 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
      */
     NetDeviceContainer Install(NodeContainer c);
 
+    /**
+     * Add callback functions to the trace source.
+     * 
+     * \param traceSource the name of the trace source
+     * \param callback the callback function
+    */
     void AddCallbacks(std::string traceSource, CallbackBase callback);
 
     /**
@@ -150,14 +161,6 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
      * (fully connected mesh)
      */
     void CreateAllLinks(NetDeviceContainer c, bool scheduled, uint32_t nbConnInterval);
-
-    /*
-     * Setups a broadcast link
-     */
-    // void CreateBroadcastLink(NetDeviceContainer c,
-    //                          bool scheduled,
-    //                          uint32_t nbConnInterval,
-    //                          bool collAvoid);
 
     /**
      * \param type the type of the model to set
@@ -221,6 +224,17 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
                                  uint8_t channel);
 
   private:
+    // Disable implicit constructors
+    /**
+     * \brief Copy constructor - defined and not implemented.
+     */
+    BleHelper(const BleHelper&);
+    /**
+     * \brief Copy constructor - defined and not implemented.
+     * \returns
+     */
+    BleHelper& operator=(const BleHelper&);
+
     /**
      * Get the Nordic BLE header for a received packet.
      *
@@ -237,17 +251,6 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
                                    uint8_t channelIndex,
                                    uint8_t rssi,
                                    Time deltaTime);
-
-    // Disable implicit constructors
-    /**
-     * \brief Copy constructor - defined and not implemented.
-     */
-    BleHelper(const BleHelper&);
-    /**
-     * \brief Copy constructor - defined and not implemented.
-     * \returns
-     */
-    BleHelper& operator=(const BleHelper&);
     /**
      * \brief Enable pcap output on the indicated net device.
      *
@@ -264,7 +267,6 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
                                     Ptr<NetDevice> nd,
                                     bool promiscuous,
                                     bool explicitFilename);
-
     /**
      * \brief Enable ascii trace output on the indicated net device.
      *
@@ -281,6 +283,9 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
                                      Ptr<NetDevice> nd,
                                      bool explicitFilename);
 
+    /**
+     * Create all 40 channels for BLE
+    */
     void ConstructAllChannels();
 
     Ptr<SpectrumChannel> m_channel; //!< channel to be used for the devices
@@ -293,10 +298,25 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
     Ptr<const SpectrumModel> m_spectrumModel;
     std::vector<Ptr<SpectrumChannel>> m_allChannels;
 
-    ObjectFactory m_queueFactory;
-    ObjectFactory m_deviceFactory;
-    ObjectFactory m_channelFactory;
+    ObjectFactory m_bbManager;
 };
+
+} // namespace ns3
+
+/***************************************************************
+ *  Implementation of the templates declared above.
+ ***************************************************************/
+
+namespace ns3
+{
+
+template <typename... Args>
+void
+BleHelper::SetBBManagerAttribute(Args&&... args)
+{
+    m_bbManager.SetTypeId("ns3::BleBBManager");
+    m_bbManager.Set(args...);
+}
 
 } // namespace ns3
 

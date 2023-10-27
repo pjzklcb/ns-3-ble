@@ -120,31 +120,11 @@ class BleLinkManager : public Object
                    uint32_t nbTxWindowOffset,
                    uint32_t nbConnectionInterval);
     /**
-     * Setup a link for advertising or scanning.
+     * Setup a link manager for advertising or scanning.
      *
      * \param role the expected role of the device
      */
-    void SetupLink(Role role);
-    /**
-     * Start advertising event.
-     */
-    void StartAdvEvent();
-    /**
-     * Start an advertising subevent on a particular channel.
-     */
-    void StartAdvSubEvent();
-    /**
-     * End the advertising subevent.
-     */
-    void EndAdvSubEvent();
-    /**
-     * Terminate advertising event.
-     */
-    void EndAdvEvent();
-    /**
-     * Transmit an advertising PDU.
-     */
-    void SendAdvPdu();
+    void SetupLinkManager(Role role);
 
     /**
      * \return whether the link manager associated with a link or not
@@ -344,29 +324,38 @@ class BleLinkManager : public Object
     void DoDispose() override;
 
     /**
-     * \param interval the interval between two ADV_INDs.
+     * Start an advertising subevent on a particular channel.
      */
-    void SetAdvInterval(Time interval);
+    void StartAdvSubEvent();
     /**
-     * \return the interval between two ADV_INDs.
+     * Terminate advertising event.
      */
-    Time GetAdvInterval() const;
+    void EndAdvEvent();
+    /**
+     * Transmit an advertising PDU.
+     */
+    void SendAdvPdu();
+
+    /**
+     * End the scan window.
+     */
+    void EndScanWindow();
 
     BleAccessAddress m_address;                   //!< Access Address of the link
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;                //!< associated baseband manager
-    Ptr<BlePhyChannelPdu> m_currentPdu;           //!< the PDU to be transmitted next
-    bool m_currentIsDummy;                        //!< true if there is no data in the current PDU
+    State m_state;                                //!< current LL state
+    Role m_expectedRole;                //!< expected role of the device in the associated link
+    Ptr<BleLink> m_associatedLink;      //!< the associated link
+    Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next
+    bool m_currentIsDummy;              //!< true if there is no data in the current PDU
 
-    /// Advertising parameters
-    EventId m_advStart;       //!< advertising start
-    EventId m_advEnd;         //!< advertising end
-    EventId m_advSubEvent;    //!< advertising subevent on a particular channel
-    EventId m_advSubEventEnd; //!< advertising subevent end
-    Time m_advInterval;       //!< advertising interval
-    Ptr<UniformRandomVariable>
-        m_advDelayJitter;            //!< UniformRandomVariable used to randomize the advDelay time
+    /// Advertising and scanning parameters
+    EventId m_advSubEvent;           //!< advertising subevent on a particular channel
+    EventId m_advEnd;                //!< advertising ends
     std::vector<uint8_t> m_advChMap; //!< advertising channel indices
+    EventId m_scanEnd;               //!< scan window ends
+    Time m_scanWindow;               //!< scan window
 
     bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
                               //!< establishment.
@@ -374,9 +363,6 @@ class BleLinkManager : public Object
                               //!< and set to true by SetLastTxWindowTime()
     EventId m_nextWindow;     //!< next TxWindow
     EventId m_endOfCurrentWindow;         //!< end of current TxWindow
-    State m_state;                        //!< current LL state
-    Role m_expectedRole;                  //!< expected role of the device in the associated link
-    Ptr<BleLink> m_associatedLink;        //!< the associated link
     Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
     Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
 

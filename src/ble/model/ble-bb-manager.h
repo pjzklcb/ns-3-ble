@@ -224,17 +224,43 @@ class BleBBManager : public Object
      * Setup advertising link manager and schedule an advertising event.
      */
     void SetupAdvEvent();
+    /**
+     * Setup the scanning process which trigger active or passive scanning based on the
+     * active scanning flag.
+     * 
+     * \param chMap the primary advertising channels
+     */
+    void SetupScanEvent(std::vector<uint8_t> chMap);
 
   private:
     void DoDispose() override;
     void DoInitialize() override;
 
     /**
-     * Enable or disable ADV_IND generation of the Advertiser.
-     *
-     * \param enable enable or disable ADV_IND generation
+     * \param interval the interval between two ADV_INDs.
      */
-    void SetAdvGeneration(bool enable);
+    void SetAdvInterval(Time interval);
+    /**
+     * \return the interval between two ADV_INDs.
+     */
+    Time GetAdvInterval() const;
+
+    /**
+     * \param interval the interval between two scan windows.
+     */
+    void SetScanInterval(Time interval);
+    /**
+     * \return the interval between two scan windows.
+     */
+    Time GetScanInterval() const;
+    /**
+     * \param window the size of the scan window.
+     */
+    void SetScanWindow(Time window);
+    /**
+     * \return the size of the scan window.
+     */
+    Time GetScanWindow() const;
 
     /**
      * Randomly assign an Access Address to a P2P link.
@@ -264,12 +290,6 @@ class BleBBManager : public Object
      */
     bool GetActiveScanning() const;
 
-    /**
-     * Start the scanning process which trigger active or passive scanning based on the
-     * active scanning flag.
-     */
-    void StartScanning();
-
     Ptr<BleNetDevice> m_netDevice;                         //!< net device of the baseband manager
     Mac48Address m_address;                                //!< MAC Address of the device
     std::list<Ptr<BleLinkManager>> m_linkManagers;         //!< The LinkManagers list of the device
@@ -277,15 +297,18 @@ class BleBBManager : public Object
     Ptr<BleLinkManager>
         m_activeLinkManager; //!< The LinkManager that has control over the device at this moment
 
-    /// Advertising related parameters
+    /// Advertising parameters
     Ptr<BleLinkManager> m_advLinkManager; //!< advertising link manager
     EventId m_advEvent;                   //!< advertising event
+    Time m_advInterval;                   //!< advertising interval
     bool m_enableAdvGeneration;           //!< flag whether ADV_INDs are being generated
+    bool m_enableAdvJitter; //!< flag whether the first ADV_IND should be generated at random time
     Ptr<UniformRandomVariable>
-        m_advJitter; //!< UniformRandomVariable used to randomize the time of the first ADV_IND
-    bool m_enableAdvJitter; //!< Flag whether the first ADV_INDs should be generated at random time
+        m_advJitter; //!< UniformRandomVariable to randomize the time of the first ADV_IND
+    Ptr<UniformRandomVariable>
+        m_advDelayJitter; //!< UniformRandomVariable to randomize the advDelay time
 
-    /// Scanning related parameters
+    /// Scanning parameters
     Ptr<BleLinkManager> m_scanLinkManager; //!< scanning link manager
     EventId m_scanEvent;                   //!< scanning event
     Time m_scanInterval;                   //!< scan interval
