@@ -66,7 +66,7 @@ class BleLinkManager : public Object
         STANDBY,
         ADVERTISING,
         SCANNING,
-        INITIATOR,
+        INITIATING,
         SLAVE,
         MASTER
     };
@@ -131,20 +131,16 @@ class BleLinkManager : public Object
     void StartAdvEvent();
     /**
      * Start an advertising subevent on a particular channel.
-     *
-     * \param channelIndex the index of the advertising channel to be used
      */
-    void StartAdvSubEvent(std::vector<uint8_t> chmap);
+    void StartAdvSubEvent();
+    /**
+     * End the advertising subevent.
+     */
+    void EndAdvSubEvent();
     /**
      * Terminate advertising event.
      */
     void EndAdvEvent();
-    /**
-     * Transmit an advertising PDU.
-     *
-     * \param channelIndex the index of the channel to send advertising PDU
-     */
-    void SendAdvPdu(uint8_t channelIndex);
     /**
      * Transmit an advertising PDU.
      */
@@ -347,18 +343,30 @@ class BleLinkManager : public Object
   private:
     void DoDispose() override;
 
+    /**
+     * \param interval the interval between two ADV_INDs.
+     */
+    void SetAdvInterval(Time interval);
+    /**
+     * \return the interval between two ADV_INDs.
+     */
+    Time GetAdvInterval() const;
+
     BleAccessAddress m_address;                   //!< Access Address of the link
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;                //!< associated baseband manager
     Ptr<BlePhyChannelPdu> m_currentPdu;           //!< the PDU to be transmitted next
     bool m_currentIsDummy;                        //!< true if there is no data in the current PDU
 
-    EventId m_advStart;    //!< advertising start
-    EventId m_advEnd;      //!< advertising end
-    EventId m_advSubEvent; //!< advertising subevent on a particular channel
-    Time m_advInterval;    //!< advertising interval
+    /// Advertising parameters
+    EventId m_advStart;       //!< advertising start
+    EventId m_advEnd;         //!< advertising end
+    EventId m_advSubEvent;    //!< advertising subevent on a particular channel
+    EventId m_advSubEventEnd; //!< advertising subevent end
+    Time m_advInterval;       //!< advertising interval
     Ptr<UniformRandomVariable>
-        m_advDelayJitter; //!< UniformRandomVariable used to randomize the advDelay time
+        m_advDelayJitter;            //!< UniformRandomVariable used to randomize the advDelay time
+    std::vector<uint8_t> m_advChMap; //!< advertising channel indices
 
     bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
                               //!< establishment.
@@ -384,7 +392,6 @@ class BleLinkManager : public Object
     uint8_t m_unmappedChannelIndex;      //!< unmapped channel index for current connection event
     uint8_t m_hopIncrement;              //!< hop increment
     uint8_t m_dataChannelIndex;          //!< data channel index for the connection event
-    uint8_t m_advChannelIndex;           //!< Advertising channel index
     std::vector<uint8_t> m_usedChannels; //!< used channels in the channel map
 };
 

@@ -439,7 +439,7 @@ BlePhy::GetState()
 void
 BlePhy::ChangeState(BlePhy::State state)
 {
-    NS_LOG_FUNCTION(this);
+    NS_LOG_FUNCTION(this << m_currentState << state);
     switch (m_currentState)
     {
     case IDLE:
@@ -487,6 +487,8 @@ void
 BlePhy::SetChannelIndex(uint8_t channelIndex)
 {
     m_channelIndex = channelIndex;
+    Ptr<BleNetDevice> device = DynamicCast<BleNetDevice>(m_netDevice);
+    SetChannel(device->GetLinkController()->GetChannelBasedOnChannelIndex(channelIndex));
 }
 
 bool

@@ -42,12 +42,6 @@ BleBBManager::GetTypeId()
             .SetParent<Object>()
             .AddConstructor<BleBBManager>()
             .SetGroupName("Ble")
-            .AddAttribute(
-                "AdvInterval",
-                "Delay between two ADV_INDs",
-                TimeValue(MicroSeconds(100000)),
-                MakeTimeAccessor(&BleBBManager::GetAdvInterval, &BleBBManager::SetAdvInterval),
-                MakeTimeChecker())
             .AddAttribute("AdvJitter",
                           "A uniform random variable to cause the initial ADV_IND starting time "
                           "(after simulation time 0) "
@@ -89,7 +83,6 @@ BleBBManager::BleBBManager()
     : m_enableAdvGeneration(false)
 {
     NS_LOG_FUNCTION(this);
-    m_advDelayJitter = CreateObject<UniformRandomVariable>();
 }
 
 BleBBManager::BleBBManager(Ptr<BleNetDevice> device)
@@ -132,26 +125,15 @@ BleBBManager::DoInitialize()
 {
     NS_LOG_FUNCTION(this);
 
-    // Creating advertising LinkManager
-    Ptr<BleLink> advLink = CreateObject<BleLink>();
-    advLink->SetLinkType(BleLink::BROADCAST_LINK);
-    advLink->SetAccessAddress(BleAccessAddress::GetBroadcast());
-
-    m_advLinkManager = CreateObject<BleLinkManager>();
-    m_advLinkManager->SetAssociatedLink(advLink);
-    m_advLinkManager->SetBBManager(this);
-
     m_advEvent.Cancel();
     if (m_enableAdvGeneration)
     {
         uint64_t jitterUs =
-            (m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetValue(0, 1) *
-                                                       (GetAdvInterval().GetMicroSeconds()))
-                               : 0);
+            (m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger(0, 20000)) : 0);
         NS_LOG_DEBUG("Scheduling initial ADV_IND for device " << GetAddress() << " at time "
                                                               << jitterUs << "us");
         m_advEvent =
-            Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::StartAdvertising, this);
+            Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::SetupAdvEvent, this);
     }
 
     // Creating scanning LinkManager
@@ -175,41 +157,17 @@ BleBBManager::SetAdvGeneration(bool enable)
     }
     else if (!m_enableAdvGeneration)
     {
-        m_advEvent = Simulator::ScheduleNow(&BleBBManager::StartAdvertising, this);
+        m_advEvent = Simulator::ScheduleNow(&BleBBManager::SetupAdvEvent, this);
     }
     m_enableAdvGeneration = enable;
-}
-
-Time
-BleBBManager::GetAdvInterval() const
-{
-    NS_LOG_FUNCTION(this);
-    return m_advInterval;
-}
-
-void
-BleBBManager::SetAdvInterval(Time interval)
-{
-    NS_LOG_FUNCTION(this << interval);
-    if ((interval.GetMicroSeconds() % 625) != 0)
-    {
-        NS_FATAL_ERROR("Advertising interval should be multiple of 625us, see BLE Core v5.4!");
-    }
-    if (interval.GetMilliSeconds() < 20 || interval.GetSeconds() > 10485)
-    {
-        NS_FATAL_ERROR("Advertising interval should be in the range of 20 ms and 10,485.759375 s.");
-    }
-    m_advInterval = interval;
 }
 
 int64_t
 BleBBManager::AssignStreams(int64_t stream)
 {
     NS_LOG_FUNCTION(this << stream);
-    int64_t currentStream = stream;
-    m_advJitter->SetStream(currentStream++);
-    m_advDelayJitter->SetStream(currentStream);
-    return 2;
+    m_advJitter->SetStream(stream);
+    return 1;
 }
 
 /**********************
@@ -252,21 +210,21 @@ Ptr<BlePhy>
 BleBBManager::GetPhy() const
 {
     NS_LOG_FUNCTION(this);
-    return GetNetDevice()->GetPhy();
+    return m_netDevice->GetPhy();
 }
 
 Ptr<DropTailQueue<BleQueueDiscItem>>
 BleBBManager::GetQueue() const
 {
     NS_LOG_FUNCTION(this);
-    return GetNetDevice()->GetQueue();
+    return m_netDevice->GetQueue();
 }
 
 Ptr<BleLinkController>
 BleBBManager::GetLinkController() const
 {
     NS_LOG_FUNCTION(this);
-    return GetNetDevice()->GetLinkController();
+    return m_netDevice->GetLinkController();
 }
 
 Ptr<BleLinkManager>
@@ -465,13 +423,8 @@ BleBBManager::LinkExists(Mac48Address address) const
 bool
 BleBBManager::LinkExists(BleAccessAddress address) const
 {
-    NS_LOG_FUNCTION(this);
+    NS_LOG_FUNCTION(this << address);
 
-    if (address == BleAccessAddress::GetBroadcast())
-    {
-        NS_LOG_WARN("There are dedicated link managers handling the broadcast and scan links.");
-        return true;
-    }
     for (auto& lm : m_linkManagers)
     {
         if (lm->GetAssociatedLink()->GetAccessAddress() == address)
@@ -487,7 +440,7 @@ BleBBManager::GetLinkManager(BleAccessAddress address) const
 {
     NS_LOG_FUNCTION(this);
     NS_ASSERT_MSG(address == BleAccessAddress::GetBroadcast(),
-                  "There are dedicated link managers handling the broadcast and scan links.");
+                  "Cannot get broadcast link managers.");
 
     for (auto& lm : m_linkManagers)
     {
@@ -505,7 +458,7 @@ BleBBManager::GetLink(BleAccessAddress address) const
 {
     NS_LOG_FUNCTION(this);
     NS_ASSERT_MSG(address == BleAccessAddress::GetBroadcast(),
-                  "There are dedicated link managers handling the broadcast and scan links.");
+                  "There are no broadcasting links.");
 
     for (auto& lm : m_linkManagers)
     {
@@ -514,7 +467,7 @@ BleBBManager::GetLink(BleAccessAddress address) const
             return lm->GetAssociatedLink();
         }
     }
-    NS_LOG_WARN("There is no link to a device with address " << address);
+    NS_LOG_WARN("There is no link with Access Address " << address);
     return nullptr;
 }
 
@@ -557,12 +510,13 @@ BleBBManager::SetupAdvEvent()
 {
     NS_LOG_FUNCTION(this);
 
-    // Creating advertising LinkManager
+    // Create and setup the advertising link manager
     Ptr<BleLinkManager> advLinkManager = CreateObject<BleLinkManager>();
     advLinkManager->SetBBManager(this);
     advLinkManager->SetupLink(BleLinkManager::LL_PERIPHERAL_ROLE);
     SetActiveLinkManager(advLinkManager);
 
+    // Generating advertising PDU
     uint8_t buffer[6];
     GetAddress().CopyTo(buffer);
     std::reverse(std::begin(buffer), std::end(buffer));
@@ -574,43 +528,9 @@ BleBBManager::SetupAdvEvent()
     std::copy(txTempLevel, txTempLevel + 3, data + 9);
     Ptr<Packet> packet = Create<Packet>(data, 12);
 
+    // Enqueue the advertising PDU
     Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, BleAccessAddress::GetBroadcast());
     advLinkManager->GetQueue()->Enqueue(item);
-}
-
-void
-BleBBManager::StartAdvertising()
-{
-    NS_LOG_FUNCTION(this);
-    NS_ASSERT(m_advLinkManager);
-
-    uint8_t buffer[6];
-    GetAddress().CopyTo(buffer);
-    std::reverse(std::begin(buffer), std::end(buffer));
-    uint8_t flags[3] = {0x02, 0x01, 0x1a};
-    uint8_t txTempLevel[3] = {0x02, 0x0a, 0x07};
-    uint8_t data[12];
-    std::copy(buffer, buffer + 6, data);
-    std::copy(flags, flags + 3, data + 6);
-    std::copy(txTempLevel, txTempLevel + 3, data + 9);
-    Ptr<Packet> packet = Create<Packet>(data, 12);
-
-    Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, BleAccessAddress::GetBroadcast());
-    m_advLinkManager->GetQueue()->Enqueue(item);
-
-    m_advLinkManager->SendAdvPdu();
-
-    Time advDelay = MicroSeconds(m_advDelayJitter->GetInteger(0, 10000)); // 0 to 10 ms random delay
-    m_advEvent =
-        Simulator::Schedule(m_advInterval + advDelay, &BleBBManager::StartAdvertising, this);
-}
-
-void
-BleBBManager::EndAdvertising()
-{
-    NS_LOG_FUNCTION(this);
-    m_advEvent.Cancel();
-    SetActiveLinkManager(nullptr);
 }
 
 void

@@ -210,15 +210,6 @@ class BleBBManager : public Object
     Ptr<BleLinkManager> GetActiveLinkManager() const;
 
     /**
-     * \param interval the interval between two ADV_INDs.
-     */
-    void SetAdvInterval(Time interval);
-    /**
-     * \return the interval between two ADV_INDs.
-     */
-    Time GetAdvInterval() const;
-
-    /**
      * Assign a fixed random variable stream number to the random variables
      * used by this model.  Return the number of streams (possibly zero) that
      * have been assigned.
@@ -233,14 +224,6 @@ class BleBBManager : public Object
      * Setup advertising link manager and schedule an advertising event.
      */
     void SetupAdvEvent();
-    /**
-     * Schedule an advertising event and enqueue an advertising PDU for transmission.
-     */
-    void StartAdvertising();
-    /**
-     * Cancel the advertising event.
-     */
-    void EndAdvertising();
 
   private:
     void DoDispose() override;
@@ -298,9 +281,6 @@ class BleBBManager : public Object
     Ptr<BleLinkManager> m_advLinkManager; //!< advertising link manager
     EventId m_advEvent;                   //!< advertising event
     bool m_enableAdvGeneration;           //!< flag whether ADV_INDs are being generated
-    Time m_advInterval;                   //!< advertising interval
-    Ptr<UniformRandomVariable>
-        m_advDelayJitter; //!< UniformRandomVariable used to randomize the advDelay time
     Ptr<UniformRandomVariable>
         m_advJitter; //!< UniformRandomVariable used to randomize the time of the first ADV_IND
     bool m_enableAdvJitter; //!< Flag whether the first ADV_INDs should be generated at random time

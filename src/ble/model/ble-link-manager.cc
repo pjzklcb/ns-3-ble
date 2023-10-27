@@ -41,7 +41,13 @@ BleLinkManager::GetTypeId()
     static TypeId tid = TypeId("ns3::BleLinkManager")
                             .SetParent<Object>()
                             .SetGroupName("Ble")
-                            .AddConstructor<BleLinkManager>();
+                            .AddConstructor<BleLinkManager>()
+                            .AddAttribute("AdvInterval",
+                                          "Delay between two ADV_INDs",
+                                          TimeValue(MicroSeconds(20000)),
+                                          MakeTimeAccessor(&BleLinkManager::GetAdvInterval,
+                                                           &BleLinkManager::SetAdvInterval),
+                                          MakeTimeChecker());
     return tid;
 }
 
@@ -55,8 +61,7 @@ BleLinkManager::BleLinkManager()
       m_onePacketSend(false),
       m_keepAliveActive(true),
       m_lastUnmappedChannelIndex(0),
-      m_hopIncrement(1),
-      m_advChannelIndex(37)
+      m_hopIncrement(1)
 {
     NS_LOG_FUNCTION(this);
     m_advDelayJitter = CreateObject<UniformRandomVariable>();
@@ -78,6 +83,10 @@ BleLinkManager::DoDispose()
         m_associatedLink->Dispose();
         m_associatedLink = nullptr;
     }
+    m_advStart.Cancel();
+    m_advEnd.Cancel();
+    m_advSubEvent.Cancel();
+    m_advSubEventEnd.Cancel();
 }
 
 BleLinkManager::~BleLinkManager()
@@ -143,14 +152,14 @@ BleLinkManager::NextState()
         }
         break;
 
-    case SCANNING: // Next state can be STANDBY, INITIATOR or SCANNING
+    case SCANNING: // Next state can be STANDBY, INITIATING or SCANNING
         switch (m_expectedRole)
         {
         case LL_PERIPHERAL_ROLE:
             nextState = STANDBY;
             break;
         case LL_CENTRAL_ROLE:
-            nextState = INITIATOR;
+            nextState = INITIATING;
             break;
         default:
             nextState = SCANNING;
@@ -158,7 +167,7 @@ BleLinkManager::NextState()
         }
         break;
 
-    case INITIATOR: // Next state can be STANDBY, INITIATOR or MASTER
+    case INITIATING: // Next state can be STANDBY, INITIATING or MASTER
         switch (m_expectedRole)
         {
         case LL_PERIPHERAL_ROLE:
@@ -168,7 +177,7 @@ BleLinkManager::NextState()
             nextState = MASTER;
             break;
         default:
-            nextState = INITIATOR;
+            nextState = INITIATING;
             break;
         }
         break;
@@ -191,6 +200,7 @@ BleLinkManager::NextState()
         nextState = STANDBY;
         break;
     }
+    NS_LOG_INFO("Change Link Layer state from " << m_state << " to " << nextState << ".");
     SetState(nextState);
 }
 
@@ -281,14 +291,11 @@ BleLinkManager::SetupLink(BleLinkManager::Role role)
     {
         link->SetLinkType(BleLink::BROADCAST_LINK);
         link->AddSlave(m_bbManager);
+        m_advStart = Simulator::ScheduleNow(&BleLinkManager::StartAdvEvent, this);
     }
     else if (m_state == SCANNING)
     {
-        link->SetLinkType(BleLink::SCAN_LINK);
-        link->SetMaster(m_bbManager);
     }
-
-    m_advStart = Simulator::ScheduleNow(&BleLinkManager::StartAdvEvent, this);
 }
 
 void
@@ -296,75 +303,65 @@ BleLinkManager::StartAdvEvent()
 {
     NS_LOG_FUNCTION(this);
 
+    // Schedule the next advertising event
     Time advDelay = MicroSeconds(m_advDelayJitter->GetInteger(0, 10000)); // 0 to 10 ms random delay
-    m_advStart = Simulator::Schedule(m_advInterval + advDelay, &BleLinkManager::StartAdvEvent, this);
+    m_advStart =
+        Simulator::Schedule(m_advInterval + advDelay, &BleLinkManager::StartAdvEvent, this);
+    NS_LOG_INFO("Schedule next advertising event at" << m_advInterval + advDelay << ".");
 
     // Advertising channel is 37, 38, 39
-    std::vector<uint8_t> chmap = {37, 38, 39};
-    m_advSubEvent = Simulator::ScheduleNow(&BleLinkManager::StartAdvSubEvent, this, chmap);
+    m_advChMap = {37, 38, 39};
+
+    // Schedule the subevent
+    m_advSubEvent = Simulator::ScheduleNow(&BleLinkManager::StartAdvSubEvent, this);
 }
 
 void
-BleLinkManager::StartAdvSubEvent(std::vector<uint8_t> chmap)
+BleLinkManager::StartAdvSubEvent()
 {
     NS_LOG_FUNCTION(this);
 
-    uint8_t ch = chmap.at(0);
-    chmap.erase(chmap.begin());
+    if (!m_bbManager->GetActiveLinkManager())
+    {
+        m_bbManager->SetActiveLinkManager(this);
+    }
+    else if (m_bbManager->GetActiveLinkManager() != this)
+    {
+        NS_ASSERT("The device is under control of some other link managers!");
+    }
 
-    m_associatedLink->SetChannel(
-            m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(ch));
+    // Set PHY channel
+    uint8_t ch = m_advChMap.at(0);
+    m_advChMap.erase(m_advChMap.begin());
     m_bbManager->GetPhy()->SetChannelIndex(ch);
-    m_bbManager->GetPhy()->SetChannel(
-        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(ch));
 
-    if (chmap.size())
-    {
-        m_advSubEvent = Simulator::Schedule(MilliSeconds(10), &BleLinkManager::StartAdvSubEvent, this, chmap);
-    }
-    else
-    {
-        m_advEnd = Simulator::Schedule(MilliSeconds(10), &BleLinkManager::EndAdvEvent, this);
-    }
+    SendAdvPdu();
+}
+
+void
+BleLinkManager::EndAdvSubEvent()
+{
+    NS_LOG_FUNCTION(this);
+
+    NS_LOG_INFO("End of an advertising subevent.");
+    // set phy in standby mode after current RX event is done,
+    m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
 }
 
 void
 BleLinkManager::EndAdvEvent()
 {
     NS_LOG_FUNCTION(this);
-}
 
-void
-BleLinkManager::SendAdvPdu(uint8_t channelIndex)
-{
-    NS_LOG_FUNCTION(this);
-
+    NS_LOG_INFO("End of an advertising event. "
+                << "My Role = " << m_expectedRole << ", my state =" << m_state
+                << ", my link = " << GetAssociatedLink() << ", this BBM = " << m_bbManager);
+    // set phy in standby mode after current RX event is done,
+    // deactive activeLinkManager in BBM
+    // schedule next tx window
+    m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
     m_bbManager->SetActiveLinkManager(nullptr);
-    m_bbManager->SetActiveLinkManager(this);
-
-    if (!m_queue->IsEmpty())
-    {
-        SetState(ADVERTISING);
-        Ptr<const BleQueueDiscItem> item = m_queue->Peek();
-        Ptr<Packet> packet = item->GetPacket();
-
-        BleLinkLayerHeader header;
-        header = BleLinkLayerHeader(ADVERTISING_PDU);
-        header.SetPduType(BleLinkLayerHeader::ADV_IND);
-        header.SetLength(packet->GetSize());
-        SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
-    }
-
-    if (GetCurrentPdu())
-    {
-        Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
-                               m_bbManager->GetLinkController(),
-                               this);
-    }
-    if (GetState() == ADVERTISING)
-    {
-        SetState(SCANNING);
-    }
+    // m_queue->Dequeue();
 }
 
 void
@@ -372,14 +369,12 @@ BleLinkManager::SendAdvPdu()
 {
     NS_LOG_FUNCTION(this);
 
-    m_bbManager->SetActiveLinkManager(nullptr);
-    m_bbManager->SetActiveLinkManager(this);
-
     if (!m_queue->IsEmpty())
     {
-        SetState(ADVERTISING);
-        Ptr<BleQueueDiscItem> item = m_queue->Dequeue();
+        Ptr<const BleQueueDiscItem> item = m_queue->Peek();
         Ptr<Packet> packet = item->GetPacket();
+        NS_ASSERT_MSG(item->GetAddress() == BleAccessAddress::GetBroadcast().ConvertTo(),
+                      "It is not an advertising PDU!");
 
         BleLinkLayerHeader header;
         header = BleLinkLayerHeader(ADVERTISING_PDU);
@@ -390,20 +385,59 @@ BleLinkManager::SendAdvPdu()
 
     if (GetCurrentPdu())
     {
+        NS_LOG_INFO("Start transmitting an advertising PDU.");
         Simulator::ScheduleNow(&BleLinkController::StartPacketTransmission,
                                m_bbManager->GetLinkController(),
                                this);
     }
-    if (GetState() == ADVERTISING)
-    {
-        SetState(SCANNING);
-    }
+}
 
-    // Advertising channel is 37, 38, 39
-    m_bbManager->GetPhy()->SetChannelIndex(m_advChannelIndex);
-    m_bbManager->GetPhy()->SetChannel(
-        m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(m_advChannelIndex++));
-    m_advChannelIndex = (m_advChannelIndex > 39) ? 37 : m_advChannelIndex;
+void
+BleLinkManager::HandleTxDone()
+{
+    NS_LOG_FUNCTION(this);
+
+    SetCurrentPdu(nullptr);
+
+    if (m_state == ADVERTISING)
+    {
+        Simulator::Schedule(MicroSeconds(T_IFS),
+                            &BleLinkController::PrepareForReception,
+                            m_bbManager->GetLinkController(),
+                            this);
+
+        Time m_advSubInterval = MicroSeconds(300);
+        if (m_advChMap.size())
+        {
+            m_advSubEventEnd = Simulator::Schedule(MicroSeconds(T_IFS - 50) + m_advSubInterval,
+                                                   &BleLinkManager::EndAdvSubEvent,
+                                                   this);
+            m_advSubEvent = Simulator::Schedule(MicroSeconds(T_IFS) + m_advSubInterval,
+                                                &BleLinkManager::StartAdvSubEvent,
+                                                this);
+        }
+        else
+        {
+            m_advEnd = Simulator::Schedule(MicroSeconds(T_IFS) + m_advSubInterval,
+                                           &BleLinkManager::EndAdvEvent,
+                                           this);
+        }
+    }
+    else
+    {
+        Time currentTime = Simulator::Now();
+        if (IsInsideLastTxWindow(currentTime) && GetPeerHasMoreData())
+        {
+            Simulator::Schedule(MicroSeconds(T_IFS),
+                                &BleLinkController::PrepareForReception,
+                                m_bbManager->GetLinkController(),
+                                this);
+        }
+        else
+        {
+            m_bbManager->SetActiveLinkManager(0);
+        }
+    }
 }
 
 int64_t
@@ -417,6 +451,28 @@ BleLinkManager::AssignStreams(int64_t stream)
 /*********************
  * GETTERS & SETTERS *
  *********************/
+
+Time
+BleLinkManager::GetAdvInterval() const
+{
+    NS_LOG_FUNCTION(this);
+    return m_advInterval;
+}
+
+void
+BleLinkManager::SetAdvInterval(Time interval)
+{
+    NS_LOG_FUNCTION(this << interval);
+    if ((interval.GetMicroSeconds() % 625) != 0)
+    {
+        NS_FATAL_ERROR("Advertising interval should be multiple of 625us, see BLE Core v5.4!");
+    }
+    if (interval.GetMilliSeconds() < 20 || interval.GetSeconds() > 10485)
+    {
+        NS_FATAL_ERROR("Advertising interval should be in the range of 20 ms and 10,485.759375 s.");
+    }
+    m_advInterval = interval;
+}
 
 uint8_t
 BleLinkManager::GetCurrentChannelIndex() const
@@ -729,26 +785,6 @@ BleLinkManager::SendNextPdu()
         //  NS_LOG_INFO("No Time left inside this window");
         m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
 
-        m_bbManager->SetActiveLinkManager(0);
-    }
-}
-
-void
-BleLinkManager::HandleTxDone()
-{
-    NS_LOG_FUNCTION(this);
-    m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
-    this->SetCurrentPdu(0);
-    Time currentTime = Simulator::Now();
-    if (IsInsideLastTxWindow(currentTime) && GetPeerHasMoreData())
-    {
-        Simulator::Schedule(MicroSeconds(T_IFS),
-                            &BleLinkController::PrepareForReception,
-                            m_bbManager->GetLinkController(),
-                            this);
-    }
-    else
-    {
         m_bbManager->SetActiveLinkManager(0);
     }
 }
