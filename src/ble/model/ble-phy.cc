@@ -492,7 +492,7 @@ BlePhy::SetChannelIndex(uint8_t channelIndex)
 }
 
 bool
-BlePhy::PrepareTX(Ptr<BlePhyChannelPdu> pdu)
+BlePhy::PrepareTX(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
 
@@ -502,10 +502,6 @@ BlePhy::PrepareTX(Ptr<BlePhyChannelPdu> pdu)
         this->ChangeState(TX);
         SetReceiverMode(false);
         // Schedule TX on event
-        Ptr<BleAirInterfacePacket> aip =
-            Create<BleAirInterfacePacket>(pdu,
-                                          BleLLPacketHeader(BleAccessAddress::GetBroadcast()),
-                                          LE_1M_PHY);
         Simulator::Schedule(MicroSeconds(TX_PREP_TIME), &BlePhy::StartTx, this, aip);
         // Manage battery?
         return true;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_LINK_MANAGER_H
@@ -226,10 +225,6 @@ class BleLinkManager : public Object
      * \return the next transmitted PDU
      */
     Ptr<BlePhyChannelPdu> GetCurrentPdu() const;
-    /**
-     * Transmit the next PDU.
-     */
-    void SendNextPdu();
 
     /**
      * Deal with the Link Layer when a transmission is finished.
@@ -237,15 +232,11 @@ class BleLinkManager : public Object
     void HandleTxDone();
 
     /**
-     * Assign a fixed random variable stream number to the random variables
-     * used by this model.  Return the number of streams (possibly zero) that
-     * have been assigned.
-     *
-     * \param stream first stream index to use
-     *
-     * \return the number of stream indices assigned by this model
-     */
-    int64_t AssignStreams(int64_t stream);
+     * Receive a physical channel PDU from the link controller.
+     * 
+     * \param pdu the PDU with LL header and payload
+    */
+    void ReceivePdu(Ptr<Packet> pdu);
 
     /**
      * \param md the MD bit of the received PDU
@@ -340,6 +331,11 @@ class BleLinkManager : public Object
      * End the scan window.
      */
     void EndScanWindow();
+
+    /**
+     * Transmit the next PDU.
+     */
+    void SendNextPdu();
 
     BleAccessAddress m_address;                   //!< Access Address of the link
     Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for PDUs to be transmitted on the link

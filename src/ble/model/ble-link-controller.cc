@@ -37,16 +37,10 @@ NS_OBJECT_ENSURE_REGISTERED(BleLinkController);
 TypeId
 BleLinkController::GetTypeId()
 {
-    static TypeId tid =
-        TypeId("ns3::BleLinkController")
-            .SetParent<Object>()
-            .SetGroupName("Ble")
-            .AddConstructor<BleLinkController>()
-            .AddTraceSource("MacTx",
-                            "Trace source indicating a packet has arrived "
-                            "for transmission by this device",
-                            MakeTraceSourceAccessor(&BleLinkController::m_llTxTrace),
-                            "ns3::Packet::TracedCallback");
+    static TypeId tid = TypeId("ns3::BleLinkController")
+                            .SetParent<Object>()
+                            .SetGroupName("Ble")
+                            .AddConstructor<BleLinkController>();
     return tid;
 }
 
@@ -196,57 +190,56 @@ BleLinkController::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb)
     m_phyMacTxStartCallback = cb;
 }
 
-void
-BleLinkController::StartTransmissionNoArgs()
-{
-    NS_LOG_FUNCTION(this);
-    NS_ASSERT(GetCurrentPdu());
+// void
+// BleLinkController::StartTransmissionNoArgs()
+// {
+//     NS_LOG_FUNCTION(this);
+//     NS_ASSERT(GetCurrentPdu());
 
-    if (StartTransmission(GetCurrentPdu()->Copy(), false))
-    {
-        m_retransmissionCount++;
-        m_llTxTrace(GetCurrentPdu());
-        // Get lastSend time
-        m_lastSend = Simulator::Now();
-    }
-    else
-    {
-        NS_LOG_FUNCTION("Start transmission failed.");
-    }
-}
+//     if (StartTransmission(GetCurrentPdu()->Copy(), false))
+//     {
+//         m_retransmissionCount++;
+//         m_llTxTrace(GetCurrentPdu());
+//         // Get lastSend time
+//         m_lastSend = Simulator::Now();
+//     }
+//     else
+//     {
+//         NS_LOG_FUNCTION("Start transmission failed.");
+//     }
+// }
 
 bool
-BleLinkController::StartTransmission(Ptr<BlePhyChannelPdu> pdu, bool ackPacket)
+BleLinkController::StartTransmission(Ptr<BleAirInterfacePacket> aip, bool ackPacket)
 {
     NS_LOG_FUNCTION(this);
     // Set parameters of phy device
 
     if (GetPhy()->GetState() != BlePhy::State::IDLE)
     {
-        NS_LOG_WARN("Phy is busy at the moment, "
-                    "not possible to change to TX state, current PHY State = "
-                    << this->GetPhy()->GetState());
+        NS_LOG_WARN("Phy is busy now, not possible to change to TX state, current PHY State = "
+                    << GetPhy()->GetState());
         return false;
     }
-    return GetPhy()->PrepareTX(pdu);
+
+    return GetPhy()->PrepareTX(aip);
 }
 
 void
 BleLinkController::PrepareForReception(Ptr<BleLinkManager> lm)
 {
     NS_LOG_FUNCTION(this);
-    if (!this->GetBBManager()->GetActiveLinkManager() == 0)
+    if (GetBBManager()->GetActiveLinkManager())
     {
-        if (this->GetPhy()->GetState() == BlePhy::State::IDLE)
-            this->GetPhy()->PrepareRX();
+        if (GetPhy()->GetState() == BlePhy::State::IDLE)
+            GetPhy()->PrepareRX();
         else
-            NS_LOG_WARN("Phy is still busy, "
-                        "not possible to RX, current PHY state = "
-                        << this->GetPhy()->GetState());
+            NS_LOG_WARN("Phy is still busy, not possible to RX, current PHY state = "
+                        << GetPhy()->GetState());
     }
     else
     {
-        this->GetPhy()->ChangeState(BlePhy::State::IDLE);
+        GetPhy()->ChangeState(BlePhy::State::IDLE);
     }
 }
 
@@ -256,13 +249,28 @@ BleLinkController::StartPacketTransmission(Ptr<BleLinkManager> lm)
     NS_LOG_FUNCTION(this);
     NS_ASSERT(lm->GetCurrentPdu());
 
-    if (StartTransmission(lm->GetCurrentPdu()->Copy(), false))
+    BleAccessAddress accessAddress;
+    if (lm->GetAssociatedLink())
     {
-        m_llTxTrace(lm->GetCurrentPdu());
+        accessAddress = lm->GetAssociatedLink()->GetAccessAddress();
     }
     else
     {
-        NS_LOG_FUNCTION("Start transmission failed.");
+        // If there is no associated link, then it's an advertising PDU
+        accessAddress = BleAccessAddress::GetBroadcast();
+    }
+
+    Ptr<BlePhyChannelPdu> pdu = lm->GetCurrentPdu()->Copy();
+    Ptr<BleAirInterfacePacket> aip =
+        Create<BleAirInterfacePacket>(pdu, BleLLPacketHeader(accessAddress), LE_1M_PHY);
+    if (StartTransmission(aip, false))
+    {
+        NS_LOG_INFO("Start transmission successfully.");
+        // m_llTxTrace(aip);
+    }
+    else
+    {
+        NS_LOG_INFO("Start transmission failed.");
     }
 }
 
@@ -309,9 +317,10 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
                 lm->GetState() == BleLinkManager::SCANNING ||
                 lm->GetState() == BleLinkManager::INITIATING)
             {
-                m_ackChecked(pdu);
+                // m_ackChecked(pdu);
+                lm->ReceivePdu(pdu);
             }
-            else if (GetBBManager()->LinkExists(accessAddress))
+            else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
             {
                 m_ackChecked(pdu);
             }
@@ -319,7 +328,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
             {
                 NS_LOG_INFO("Received a packet that was not for me");
             }
-            // if (bmh.GetDestAddr() == this->GetNetDevice()->GetAddress16())
+            // if (bmh.GetDestAddr() == GetNetDevice()->GetAddress16())
             // {
             //     if (lm->GetState() == BleLinkManager::State::SCANNING)
             //     {

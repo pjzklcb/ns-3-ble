@@ -22,6 +22,7 @@
 #define BLE_LINK_CONTROLLER_H
 
 #include "ble-phy-channel-pdu.h"
+#include "ble-air-interface-packet.h"
 
 #include <ns3/callback.h>
 #include <ns3/constants.h>
@@ -78,16 +79,16 @@ class BleLinkController : public Object
     Ptr<BleBBManager> GetBBManager() const;
     /**
      * Set the associated channels.
-     * 
+     *
      * \param allChannels
-    */
+     */
     void SetAllChannels(std::vector<Ptr<SpectrumChannel>> allChannels);
     /**
      * Return the associated channel based on the channel index.
-     * 
+     *
      * \param channelIndex
      * \return the corresponding channel
-    */
+     */
     Ptr<SpectrumChannel> GetChannelBasedOnChannelIndex(uint8_t channelIndex) const;
 
     /**
@@ -109,65 +110,65 @@ class BleLinkController : public Object
     uint8_t GetRetransmissionCount() const;
     /**
      * Set the time that device tried to send a packet for the first time
-     * 
+     *
      * \param time the time of first sent packet
      */
     void SetStartTimePacket(Time time);
     /**
      * \return the time of first sent packet
-    */
+     */
     Time GetStartTimePacket() const;
-    
+
     /**
      * Transmit the current packet
-    */
-    void StartTransmissionNoArgs();
+     */
+    // void StartTransmissionNoArgs();
     /**
      * Transmit the packet from the active link manager buffer
-     * 
+     *
      * \param lm the active link manager
-    */
+     */
     void StartPacketTransmission(Ptr<BleLinkManager> lm);
 
     /**
      * Prepare for the reception after the transmission
-     * 
+     *
      * \param lm the active link manager
-    */
+     */
     void PrepareForReception(Ptr<BleLinkManager> lm);
 
     /**
      * Set the callback when the packet is correctly received.
-    */
+     */
     void SetCheckedAckCallback(Callback<void, Ptr<Packet>> callback);
     /**
      * Set the callback when the packet is received wrongly.
-    */
+     */
     void SetCheckedAckErrorCallback(Callback<void, Ptr<Packet>> callback);
     /**
      * Handle the received packet.
-     * 
+     *
      * \param packet the received packet
      * \param receptionError whether the packet is received correctly or not
-    */
+     */
     void CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError);
 
     /**
      * Trace callback for receiving a packet.
-    */
+     */
     void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
   private:
     void DoDispose() override;
-    
+
     /**
-     * Transmit the input LL Physical Channel PDU.
-     * 
-     * \param pdu the PDU to be transmitted
+     * Transmit the input LL air interface packet.
+     *
+     * \param aip the air interface packet to be transmitted
      * \param ackPacket
      * \return true if successfully transmitted
-    */
-    bool StartTransmission(Ptr<BlePhyChannelPdu> pdu, bool ackPacket);
+     */
+    bool StartTransmission(Ptr<BleAirInterfacePacket> aip, bool ackPacket);
 
     Ptr<BleNetDevice> m_netDevice;      // Associated net device
     Ptr<BlePhyChannelPdu> m_currentPkt; //!< packet that is currently being transmitted
@@ -181,7 +182,7 @@ class BleLinkController : public Object
     GenericPhyTxStartCallback
         m_phyMacTxStartCallback; //!< callback to fire if the link changes state (up or down)
 
-    TracedCallback<Ptr<const BlePhyChannelPdu>> m_llTxTrace; //!< Trace Callback function
+    // TracedCallback<Ptr<const BlePhyChannelPdu>> m_llTxTrace; //!< Trace Callback function
 };
 
 } // namespace ns3

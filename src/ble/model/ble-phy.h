@@ -184,11 +184,17 @@ class BlePhy : public SpectrumPhy
     BlePhy::State GetState();
     void ChangeState(BlePhy::State state);
 
-    // TX states
-    bool PrepareTX(Ptr<BlePhyChannelPdu> pdu); // Startup transmitter
+    /**
+     * Startup transmitter and change state to TX for transmission.
+     * 
+     * \param aip the link layer air interface packet
+    */
+    bool PrepareTX(Ptr<BleAirInterfacePacket> aip); 
 
-    // RX states
-    bool PrepareRX(); // Startup receiver and look for preamble
+    /**
+     * Startup receiver and change state to RX to look for preamble 
+    */
+    bool PrepareRX(); 
 
     bool SetIdle(); // Return to the IDLE state and turn transceiver off
 
