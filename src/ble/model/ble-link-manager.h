@@ -159,7 +159,7 @@ class BleLinkManager : public Object
      *
      * \return the queue stores the packets to be transmitted
      */
-    Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue() const;
+    Ptr<DropTailQueue<QueueItem>> GetQueue() const;
 
     /**
      * Returns the last Time that the connection was established.
@@ -233,9 +233,9 @@ class BleLinkManager : public Object
 
     /**
      * Receive a physical channel PDU from the link controller.
-     * 
+     *
      * \param pdu the PDU with LL header and payload
-    */
+     */
     void ReceivePdu(Ptr<Packet> pdu);
 
     /**
@@ -311,9 +311,32 @@ class BleLinkManager : public Object
      */
     uint8_t GetCurrentChannelIndex() const;
 
+    /**
+     * Assign a fixed random variable stream number to the random variables
+     * used by this model.  Return the number of streams (possibly zero) that
+     * have been assigned.
+     *
+     * \param stream first stream index to use
+     *
+     * \return the number of stream indices assigned by this model
+     */
+    int64_t AssignStreams(int64_t stream);
+
   private:
     void DoDispose() override;
 
+    /**
+     * \param interval the interval between two ADV_INDs.
+     */
+    void SetAdvInterval(Time interval);
+    /**
+     * \return the interval between two ADV_INDs.
+     */
+    Time GetAdvInterval() const;
+    /**
+     * Start an advertising event.
+     */
+    void StartAdvEvent();
     /**
      * Start an advertising subevent on a particular channel.
      */
@@ -328,6 +351,26 @@ class BleLinkManager : public Object
     void SendAdvPdu();
 
     /**
+     * \param interval the interval between two scan windows.
+     */
+    void SetScanInterval(Time interval);
+    /**
+     * \return the interval between two scan windows.
+     */
+    Time GetScanInterval() const;
+    /**
+     * \param window the size of the scan window.
+     */
+    void SetScanWindow(Time window);
+    /**
+     * \return the size of the scan window.
+     */
+    Time GetScanWindow() const;
+    /**
+     * Start the scan window.
+     */
+    void StartScanWindow();
+    /**
      * End the scan window.
      */
     void EndScanWindow();
@@ -337,21 +380,29 @@ class BleLinkManager : public Object
      */
     void SendNextPdu();
 
-    BleAccessAddress m_address;                   //!< Access Address of the link
-    Ptr<DropTailQueue<BleQueueDiscItem>> m_queue; //!< queue for PDUs to be transmitted on the link
-    Ptr<BleBBManager> m_bbManager;                //!< associated baseband manager
-    State m_state;                                //!< current LL state
-    Role m_expectedRole;                //!< expected role of the device in the associated link
-    Ptr<BleLink> m_associatedLink;      //!< the associated link
-    Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next
-    bool m_currentIsDummy;              //!< true if there is no data in the current PDU
+    BleAccessAddress m_address;            //!< Access Address of the link
+    Ptr<DropTailQueue<QueueItem>> m_queue; //!< queue for PDUs to be transmitted on the link
+    Ptr<BleBBManager> m_bbManager;         //!< associated baseband manager
+    State m_state;                         //!< current LL state
+    Role m_expectedRole;                   //!< expected role of the device in the associated link
+    std::vector<uint8_t> m_advChMap;       //!< primary advertising channel indices
+    Ptr<BleLink> m_associatedLink;         //!< the associated link
+    Ptr<BlePhyChannelPdu> m_currentPdu;    //!< the PDU to be transmitted next
+    bool m_currentIsDummy;                 //!< true if there is no data in the current PDU
 
-    /// Advertising and scanning parameters
-    EventId m_advSubEvent;           //!< advertising subevent on a particular channel
-    EventId m_advEnd;                //!< advertising ends
-    std::vector<uint8_t> m_advChMap; //!< advertising channel indices
-    EventId m_scanEnd;               //!< scan window ends
-    Time m_scanWindow;               //!< scan window
+    /// Advertising parameters
+    EventId m_advStart;    //!< advertising start
+    EventId m_advSubEvent; //!< advertising subevent on a particular channel
+    EventId m_advEnd;      //!< advertising ends
+    Time m_advInterval;    //!< advertising interval
+    Ptr<UniformRandomVariable>
+        m_advDelayJitter; //!< UniformRandomVariable to randomize the advDelay time
+
+    /// Scanning parameters
+    EventId m_scanStart; //!< scan window starts
+    EventId m_scanEnd;   //!< scan window ends
+    Time m_scanWindow;   //!< scan window
+    Time m_scanInterval; //!< scan interval
 
     bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
                               //!< establishment.

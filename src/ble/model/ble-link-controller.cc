@@ -280,117 +280,101 @@ void
 BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError)
 {
     NS_LOG_FUNCTION(this);
-    if (GetBBManager()->GetActiveLinkManager())
+    if (!GetBBManager()->GetActiveLinkManager())
     {
-        BleLLPacketHeader pHeader;
-        packet->PeekHeader(pHeader);
-        BleAccessAddress accessAddress = pHeader.GetAccessAddress();
-
-        BleLinkLayerTrailer crc;
-        packet->PeekTrailer(crc);
-        Ptr<Packet> pdu = packet->Copy();
-        pdu->RemoveHeader(pHeader);
-        pdu->RemoveTrailer(crc);
-        if (!crc.CheckCrc24(pdu))
-        {
-            receptionError = false;
-        }
-
-        if (receptionError) // Error during packet reception,
-        {
-            // Ignore broadcast for error callback
-            if (accessAddress != BleAccessAddress::GetBroadcast() ||
-                GetBBManager()->GetActiveLinkManager()->GetState() ==
-                    BleLinkManager::State::SCANNING)
-            {
-                NS_LOG_ERROR(
-                    "Reception ERROR: packet arrived with a too high BER. Here addr: "
-                    << GetNetDevice()->GetAddress() << " My active channel index: "
-                    << (int)GetBBManager()->GetActiveLinkManager()->GetCurrentChannelIndex());
-                m_ackCheckedError(packet);
-            }
-        }
-        else
-        {
-            Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
-            if (lm->GetState() == BleLinkManager::ADVERTISING ||
-                lm->GetState() == BleLinkManager::SCANNING ||
-                lm->GetState() == BleLinkManager::INITIATING)
-            {
-                // m_ackChecked(pdu);
-                lm->ReceivePdu(pdu);
-            }
-            else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
-            {
-                m_ackChecked(pdu);
-            }
-            else
-            {
-                NS_LOG_INFO("Received a packet that was not for me");
-            }
-            // if (bmh.GetDestAddr() == GetNetDevice()->GetAddress16())
-            // {
-            //     if (lm->GetState() == BleLinkManager::State::SCANNING)
-            //     {
-            //         NS_LOG_INFO(
-            //             "Received an ADVERTISING packet, length = " << int(header.GetLength()));
-            //         m_ackChecked(packet);
-            //     }
-            //     else
-            //     {
-            //         bool keepAlive = (header.GetLLID() == 0b01) && (bmh.GetLength() == 0);
-
-            //         // Acknowledgements and flow control:
-            //         lm->SetNESN(bmh.GetNESN());
-            //         lm->SetSN(bmh.GetSN());
-            //         bool receivedNew = lm->ManageSeqNumRx();
-            //         if (receivedNew)
-            //         {
-            //             lm->SetPeerHasMoreData(bmh.GetMD());
-            //             if (keepAlive)
-            //             {
-            //                 NS_LOG_INFO("Received a Keep Alive packet");
-            //             }
-            //             else // Received data, callback upper layers
-            //             {
-            //                 // NS_ASSERT (bmh.GetLength() > 0);
-            //                 NS_LOG_INFO(
-            //                     "Received a data packet, length = " << int(bmh.GetLength()));
-            //                 m_ackChecked(packet);
-            //             }
-            //         }
-            //         else
-            //         {
-            //             NS_LOG_INFO("Received an old packet, will be ignored");
-            //         }
-
-            //         // Set phy back to IDLE
-            //         this->GetPhy()->ChangeState(BlePhy::State::IDLE);
-
-            //         // Check if I need to send another packet
-            //         if (!(lm->GetMyLastMD() == 0 && bmh.GetMD() == 0 && keepAlive))
-            //         {
-            //             if (!(lm->GetState() == BleLinkManager::State::SCANNING))
-            //             {
-            //                 Simulator::Schedule(MicroSeconds(T_IFS),
-            //                                     &BleLinkManager::SendNextPacket,
-            //                                     lm);
-            //             }
-            //         }
-            //         else
-            //         {
-            //             NS_LOG_INFO("This connection event is closed");
-            //             lm->SetPeerHasMoreData(false);
-            //             this->GetBBManager()->SetActiveLinkManager(0);
-            //         }
-            //     }
-            // }
-            // else // packet was not for me
-            // {
-            //     NS_LOG_INFO("Received a packet that was not for me");
-            // }
-        }
+        NS_LOG_DEBUG("No active link manager at this moment.");
+        return;
     }
+
+    BleLLPacketHeader pHeader;
+    packet->PeekHeader(pHeader);
+    BleAccessAddress accessAddress = pHeader.GetAccessAddress();
+
+    BleLinkLayerTrailer crc;
+    packet->PeekTrailer(crc);
+    Ptr<Packet> pdu = packet->Copy();
+    pdu->RemoveHeader(pHeader);
+    pdu->RemoveTrailer(crc);
+    if (!crc.CheckCrc24(pdu))
+    {
+        receptionError = false;
+    }
+
+    if (receptionError) // Error during packet reception,
+    {
+        // Ignore broadcast for error callback
+        if (accessAddress != BleAccessAddress::GetBroadcast() ||
+            GetBBManager()->GetActiveLinkManager()->GetState() == BleLinkManager::State::SCANNING)
+        {
+            NS_LOG_ERROR("Reception ERROR: packet arrived with a too high BER. Here addr: "
+                         << GetNetDevice()->GetAddress() << " My active channel index: "
+                         << (int)GetBBManager()->GetActiveLinkManager()->GetCurrentChannelIndex());
+            m_ackCheckedError(packet);
+        }
+        return;
+    }
+
+    Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
+    if (!lm->GetAssociatedLink() && accessAddress == BleAccessAddress::GetBroadcast())
+    {
+        NS_LOG_INFO("Received an advertising PDU.");
+        m_ackChecked(pdu);
+        // lm->ReceivePdu(pdu);
+    }
+    else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
+    {
+        NS_LOG_INFO("Received a data PDU.");
+        m_ackChecked(pdu);
+    }
+    else
+    {
+        NS_LOG_INFO("Received a packet that was not for me");
+    }
+    // if (bmh.GetDestAddr() == GetNetDevice()->GetAddress16())
+    // {
+    //     bool keepAlive = (header.GetLLID() == 0b01) && (bmh.GetLength() == 0);
+
+    //     // Acknowledgements and flow control:
+    //     lm->SetNESN(bmh.GetNESN());
+    //     lm->SetSN(bmh.GetSN());
+    //     bool receivedNew = lm->ManageSeqNumRx();
+    //     if (receivedNew)
+    //     {
+    //         lm->SetPeerHasMoreData(bmh.GetMD());
+    //         if (keepAlive)
+    //         {
+    //             NS_LOG_INFO("Received a Keep Alive packet");
+    //         }
+    //         else // Received data, callback upper layers
+    //         {
+    //             // NS_ASSERT (bmh.GetLength() > 0);
+    //             NS_LOG_INFO("Received a data packet, length = " << int(bmh.GetLength()));
+    //             m_ackChecked(packet);
+    //         }
+    //     }
+    //     else
+    //     {
+    //         NS_LOG_INFO("Received an old packet, will be ignored");
+    //     }
+
+    //     // Set phy back to IDLE
+    //     this->GetPhy()->ChangeState(BlePhy::State::IDLE);
+
+    //     // Check if I need to send another packet
+    //     if (!(lm->GetMyLastMD() == 0 && bmh.GetMD() == 0 && keepAlive))
+    //     {
+    //         if (!(lm->GetState() == BleLinkManager::State::SCANNING))
+    //         {
+    //             Simulator::Schedule(MicroSeconds(T_IFS), &BleLinkManager::SendNextPacket, lm);
+    //         }
+    //     }
+    //     else
+    //     {
+    //         NS_LOG_INFO("This connection event is closed");
+    //         lm->SetPeerHasMoreData(false);
+    //         this->GetBBManager()->SetActiveLinkManager(0);
+    //     }
+    // }
 }
 
 } // namespace ns3

@@ -103,10 +103,6 @@ class BleBBManager : public Object
      */
     Mac48Address GetAddress() const;
     /**
-     * \return the current PHY State
-     */
-    BlePhy::State GetPhyState() const;
-    /**
      * \return the phy we are currently using.
      */
     Ptr<BlePhy> GetPhy() const;
@@ -114,12 +110,16 @@ class BleBBManager : public Object
      * \return the Link Controller we are currently using.
      */
     Ptr<BleLinkController> GetLinkController() const;
-
     /**
      * \return the queue storing the packet to be transmitted.
      */
     Ptr<DropTailQueue<BleQueueDiscItem>> GetQueue() const;
 
+    /**
+     * \return the current PHY State
+     */
+    BlePhy::State GetPhyState() const;
+    
     /**
      * Add a Link Manager to the list
      *
@@ -191,7 +191,7 @@ class BleBBManager : public Object
      * Checks if there is a new item in the net device queue and forwards this item to the right
      * LinkManager's queue.
      */
-    void HandlePacket();
+    void SendPacket();
     /**
      * Resend the last packet.
      */
@@ -221,46 +221,18 @@ class BleBBManager : public Object
     int64_t AssignStreams(int64_t stream);
 
     /**
-     * Setup advertising link manager and schedule an advertising event.
+     * Create and setup advertising link manager and schedule an advertising event.
      */
     void SetupAdvEvent();
     /**
-     * Setup the scanning process which trigger active or passive scanning based on the
+     * Create and setup the scanning process which trigger active or passive scanning based on the
      * active scanning flag.
-     * 
-     * \param chMap the primary advertising channels
      */
-    void SetupScanEvent(std::vector<uint8_t> chMap);
+    void SetupScanEvent();
 
   private:
     void DoDispose() override;
     void DoInitialize() override;
-
-    /**
-     * \param interval the interval between two ADV_INDs.
-     */
-    void SetAdvInterval(Time interval);
-    /**
-     * \return the interval between two ADV_INDs.
-     */
-    Time GetAdvInterval() const;
-
-    /**
-     * \param interval the interval between two scan windows.
-     */
-    void SetScanInterval(Time interval);
-    /**
-     * \return the interval between two scan windows.
-     */
-    Time GetScanInterval() const;
-    /**
-     * \param window the size of the scan window.
-     */
-    void SetScanWindow(Time window);
-    /**
-     * \return the size of the scan window.
-     */
-    Time GetScanWindow() const;
 
     /**
      * Randomly assign an Access Address to a P2P link.
@@ -299,20 +271,13 @@ class BleBBManager : public Object
 
     /// Advertising parameters
     Ptr<BleLinkManager> m_advLinkManager; //!< advertising link manager
-    EventId m_advEvent;                   //!< advertising event
-    Time m_advInterval;                   //!< advertising interval
     bool m_enableAdvGeneration;           //!< flag whether ADV_INDs are being generated
     bool m_enableAdvJitter; //!< flag whether the first ADV_IND should be generated at random time
     Ptr<UniformRandomVariable>
         m_advJitter; //!< UniformRandomVariable to randomize the time of the first ADV_IND
-    Ptr<UniformRandomVariable>
-        m_advDelayJitter; //!< UniformRandomVariable to randomize the advDelay time
 
     /// Scanning parameters
     Ptr<BleLinkManager> m_scanLinkManager; //!< scanning link manager
-    EventId m_scanEvent;                   //!< scanning event
-    Time m_scanInterval;                   //!< scan interval
-    Time m_scanWindow;                     //!< scan window
     bool m_activeScanning;                 //!< active scanning
     Ptr<RandomVariableStream> m_scanDelay; //!< RandomVariable used to randomize the time of the
                                            //!< first Scan Request on each channel

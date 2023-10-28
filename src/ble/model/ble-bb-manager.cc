@@ -42,12 +42,6 @@ BleBBManager::GetTypeId()
             .SetParent<Object>()
             .AddConstructor<BleBBManager>()
             .SetGroupName("Ble")
-            .AddAttribute(
-                "AdvInterval",
-                "Delay between two ADV_INDs",
-                TimeValue(MicroSeconds(20000)),
-                MakeTimeAccessor(&BleBBManager::GetAdvInterval, &BleBBManager::SetAdvInterval),
-                MakeTimeChecker())
             .AddAttribute("AdvJitter",
                           "A uniform random variable to cause the initial ADV_IND starting time "
                           "(after simulation time 0) "
@@ -65,18 +59,6 @@ BleBBManager::GetTypeId()
                           BooleanValue(true),
                           MakeBooleanAccessor(&BleBBManager::m_enableAdvGeneration),
                           MakeBooleanChecker())
-            .AddAttribute(
-                "ScanInterval",
-                "Delay between two scan windows",
-                TimeValue(MicroSeconds(600000)),
-                MakeTimeAccessor(&BleBBManager::GetScanInterval, &BleBBManager::SetScanInterval),
-                MakeTimeChecker())
-            .AddAttribute(
-                "ScanWindow",
-                "The size of the scan window",
-                TimeValue(MicroSeconds(60000)),
-                MakeTimeAccessor(&BleBBManager::GetScanWindow, &BleBBManager::SetScanWindow),
-                MakeTimeChecker())
             .AddAttribute(
                 "ActiveScaning",
                 "If true, we send Scan Requests. If false, we don't."
@@ -100,7 +82,6 @@ BleBBManager::GetTypeId()
 BleBBManager::BleBBManager()
 {
     NS_LOG_FUNCTION(this);
-    m_advDelayJitter = CreateObject<UniformRandomVariable>();
 }
 
 BleBBManager::BleBBManager(Ptr<BleNetDevice> device)
@@ -133,8 +114,6 @@ BleBBManager::DoDispose()
         }
     }
     m_linkManagers.clear();
-    m_advEvent.Cancel();
-    m_scanEvent.Cancel();
     m_enableAdvGeneration = false;
 }
 
@@ -143,26 +122,17 @@ BleBBManager::DoInitialize()
 {
     NS_LOG_FUNCTION(this);
 
-    m_advEvent.Cancel();
     if (m_enableAdvGeneration)
     {
         uint64_t jitterUs =
-            (m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetValue(0, 1) *
-                                                       (GetAdvInterval().GetMicroSeconds()))
-                               : 0);
+            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger(0, 100000)) : 0;
         NS_LOG_DEBUG("Scheduling initial ADV_IND for device " << GetAddress() << " at time "
                                                               << jitterUs << "us");
-        m_advEvent =
-            Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::SetupAdvEvent, this);
+        Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::SetupAdvEvent, this);
     }
     else
     {
-        std::vector<uint8_t> chMap = {37, 38, 39};
-        uint32_t jitterUs = m_scanDelay->GetInteger() * 1000;
-        NS_LOG_DEBUG("Scheduling a scan window for device " << GetAddress() << " at time "
-                                                            << jitterUs << "us");
-        m_scanEvent =
-            Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::SetupScanEvent, this, chMap);
+        SetupScanEvent();
     }
 }
 
@@ -172,8 +142,8 @@ BleBBManager::AssignStreams(int64_t stream)
     NS_LOG_FUNCTION(this << stream);
     uint64_t currentStream = stream;
     m_advJitter->SetStream(currentStream++);
-    m_advDelayJitter->SetStream(currentStream);
-    return 2;
+    m_advLinkManager->AssignStreams(currentStream);
+    return currentStream - stream;
 }
 
 /**********************
@@ -254,55 +224,6 @@ BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
 }
 
 void
-BleBBManager::SetAdvInterval(Time interval)
-{
-    NS_LOG_FUNCTION(this << interval);
-    if ((interval.GetMicroSeconds() % 625) != 0)
-    {
-        NS_FATAL_ERROR("Advertising interval should be multiple of 625us, see BLE Core v5.4!");
-    }
-    if (interval.GetMilliSeconds() < 20 || interval.GetSeconds() > 10485)
-    {
-        NS_FATAL_ERROR("Advertising interval should be in the range of 20 ms and 10,485.759375 s.");
-    }
-    m_advInterval = interval;
-}
-
-Time
-BleBBManager::GetAdvInterval() const
-{
-    NS_LOG_FUNCTION(this);
-    return m_advInterval;
-}
-
-void
-BleBBManager::SetScanInterval(Time interval)
-{
-    NS_LOG_FUNCTION(this << interval);
-    m_scanInterval = interval;
-}
-
-Time
-BleBBManager::GetScanInterval() const
-{
-    NS_LOG_FUNCTION(this);
-    return m_scanInterval;
-}
-
-void
-BleBBManager::SetScanWindow(Time window)
-{
-    NS_LOG_FUNCTION(this << window);
-    m_scanWindow = window;
-}
-
-Time
-BleBBManager::GetScanWindow() const
-{
-    return m_scanWindow;
-}
-
-void
 BleBBManager::SetActiveScanning(bool enable)
 {
     NS_LOG_FUNCTION(this << enable);
@@ -351,7 +272,7 @@ BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
     if (!linkManager->GetAssociatedLink()->GetMaster())
     {
         // Link has no master set, this BBManager becomes master
-        linkManager->GetAssociatedLink()->SetMaster(Ptr<BleBBManager>(this));
+        linkManager->GetAssociatedLink()->SetMaster(this);
     }
 
     if (!LinkManagerExists(linkManager))
@@ -380,7 +301,7 @@ BleBBManager::CreateLinkScheduled(Ptr<BleBBManager> otherBBManager,
 
     NS_ASSERT(myLinkManager->GetQueue());
 
-    myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
+    myLinkManager->SetBBManager(this);
     otherLinkManager->SetBBManager(otherBBManager);
 
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
@@ -422,7 +343,7 @@ BleBBManager::CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role 
 
     NS_ASSERT(myLinkManager->GetQueue());
 
-    myLinkManager->SetBBManager(Ptr<BleBBManager>(this));
+    myLinkManager->SetBBManager(this);
     otherLinkManager->SetBBManager(otherBBManager);
 
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
@@ -534,11 +455,11 @@ BleBBManager::CountLinks() const
 void
 BleBBManager::TryAgain()
 {
-    HandlePacket();
+    SendPacket();
 }
 
 void
-BleBBManager::HandlePacket()
+BleBBManager::SendPacket()
 {
     NS_LOG_FUNCTION(this);
     while (!m_netDevice->GetQueue()->IsEmpty())
@@ -554,7 +475,7 @@ BleBBManager::HandlePacket()
         }
         BleAccessAddress accessAddress = GetAccessAddress(dest);
         Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
-        activeLinkManager->GetQueue()->Enqueue(item);
+        activeLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
     } // Queue was not empty
     NS_LOG_INFO("Queue is empty");
 }
@@ -577,51 +498,23 @@ BleBBManager::SetupAdvEvent()
     Ptr<Packet> packet = Create<Packet>(data, 12);
 
     // Create and setup the advertising link manager
-    Ptr<BleLinkManager> advLinkManager = CreateObject<BleLinkManager>();
-    advLinkManager->SetBBManager(this);
-    advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
-    NS_ASSERT_MSG(!GetActiveLinkManager(),
-                  "The device is under control of some other link managers!");
-    SetActiveLinkManager(advLinkManager);
+    m_advLinkManager = CreateObject<BleLinkManager>(); // last adv link manager will dispose
+    m_advLinkManager->SetBBManager(this);
+    m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
 
     // Enqueue the advertising PDU
-    Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, BleAccessAddress::GetBroadcast());
-    advLinkManager->GetQueue()->Enqueue(item);
-
-    // Schedule the next advertising event
-    Time advDelay = MicroSeconds(m_advDelayJitter->GetInteger(0, 10000)); // 0 to 10 ms random delay
-    m_advEvent = Simulator::Schedule(m_advInterval + advDelay, &BleBBManager::SetupAdvEvent, this);
-    NS_LOG_INFO("Next advertising event is scheduled in: " << m_advInterval + advDelay);
+    m_advLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
 }
 
 void
-BleBBManager::SetupScanEvent(std::vector<uint8_t> chMap)
+BleBBManager::SetupScanEvent()
 {
     NS_LOG_FUNCTION(this);
 
     // Creating and setup scanning LinkManager
-    Ptr<BleLinkManager> scanLinkManager = CreateObject<BleLinkManager>();
-    scanLinkManager->SetBBManager(this);
-    scanLinkManager->SetAttribute("ScanWindow", TimeValue(m_scanWindow));
-    scanLinkManager->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
-    NS_ASSERT_MSG(!GetActiveLinkManager(),
-                  "The device is under control of some other link managers!");
-    SetActiveLinkManager(scanLinkManager);
-
-    // Set PHY channel
-    uint8_t ch = chMap.at(0);
-    GetPhy()->SetChannelIndex(ch);
-    chMap.erase(chMap.begin());
-    if (!chMap.size())
-    {
-        chMap = {37, 38, 39};
-    }
-
-    GetLinkController()->PrepareForReception(scanLinkManager);
-
-    // Schedule the next advertising event
-    m_scanEvent = Simulator::Schedule(m_scanInterval, &BleBBManager::SetupScanEvent, this, chMap);
-    NS_LOG_INFO("Next scan window is scheduled in: " << m_scanInterval);
+    m_scanLinkManager = CreateObject<BleLinkManager>(); // last scan link manager will dispose
+    m_scanLinkManager->SetBBManager(this);
+    m_scanLinkManager->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
 }
 
 } // namespace ns3
