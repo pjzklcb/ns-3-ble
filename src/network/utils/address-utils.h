@@ -68,6 +68,14 @@ void WriteTo(Buffer::Iterator& i, Mac64Address ad);
 void WriteTo(Buffer::Iterator& i, Mac48Address ad);
 
 /**
+ * \brief Write an Mac48Address to a Buffer with LSB
+ * \param i a reference to the buffer to write to
+ * \param ad the Mac48Address
+ * \param reverse true for reverse in
+ */
+void WriteTo(Buffer::Iterator& i, Mac48Address ad, bool reverse);
+
+/**
  * \brief Write an Mac16Address to a Buffer
  * \param i a reference to the buffer to write to
  * \param ad the Mac16Address
@@ -116,6 +124,14 @@ void ReadFrom(Buffer::Iterator& i, Mac64Address& ad);
  * \param ad a reference to the Mac48Address to be read
  */
 void ReadFrom(Buffer::Iterator& i, Mac48Address& ad);
+
+/**
+ * \brief Read a Mac48Address from a Buffer in LSB
+ * \param i a reference to the buffer to read from
+ * \param ad a reference to the Mac48Address to be read
+ * \param reverse true if reverse out
+ */
+void ReadFrom(Buffer::Iterator& i, Mac48Address& ad, bool reverse);
 
 /**
  * \brief Read a Mac16Address from a Buffer

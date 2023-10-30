@@ -70,7 +70,7 @@ BleLinkLayerTrailer::GetTypeId()
 {
     static TypeId tid = TypeId("ns3::BleLinkLayerTrailer")
                             .SetParent<Trailer>()
-                            .SetGroupName("BLE")
+                            .SetGroupName("Ble")
                             .AddConstructor<BleLinkLayerTrailer>();
     return tid;
 }

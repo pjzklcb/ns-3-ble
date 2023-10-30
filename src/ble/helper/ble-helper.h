@@ -156,12 +156,6 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
      */
     int64_t AssignStreams(NetDeviceContainer c, int64_t stream);
 
-    /*
-     * Creates all possible links between the devices in the container
-     * (fully connected mesh)
-     */
-    void CreateAllLinks(NetDeviceContainer c, bool scheduled, uint32_t nbConnInterval);
-
     /**
      * \param type the type of the model to set
      * \param n0 the name of the attribute to set

@@ -35,7 +35,7 @@ BleLinkLayerHeader::GetTypeId()
 {
     static TypeId tid = TypeId("ns3::BleLinkLayerHeader")
                             .SetParent<Header>()
-                            .SetGroupName("BLE")
+                            .SetGroupName("Ble")
                             .AddConstructor<BleLinkLayerHeader>();
     return tid;
 }
@@ -265,7 +265,7 @@ BleLLPacketHeader::GetTypeId()
 {
     static TypeId tid = TypeId("ns3::BleLLPacketHeader")
                             .SetParent<Header>()
-                            .SetGroupName("BLE")
+                            .SetGroupName("Ble")
                             .AddConstructor<BleLLPacketHeader>();
     return tid;
 }

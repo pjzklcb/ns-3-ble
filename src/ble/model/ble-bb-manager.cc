@@ -19,6 +19,7 @@
 
 #include "ble-bb-manager.h"
 
+#include "adv-header.h"
 #include "ble-link-controller.h"
 #include "ble-net-device.h"
 
@@ -241,10 +242,7 @@ BleBBManager::GetActiveScanning() const
     return m_activeScanning;
 }
 
-/******************************
- * END OF GETTERS AND SETTERS *
- ******************************/
-void
+BleAccessAddress
 BleBBManager::AssignAccessAddress(Mac48Address address)
 {
     NS_LOG_FUNCTION(this << address);
@@ -254,6 +252,7 @@ BleBBManager::AssignAccessAddress(Mac48Address address)
         accessAddress = BleAccessAddress::Allocate();
     }
     m_addressMap.insert(std::pair<Mac48Address, BleAccessAddress>(address, accessAddress));
+    return accessAddress;
 }
 
 BleAccessAddress
@@ -263,6 +262,10 @@ BleBBManager::GetAccessAddress(Mac48Address address)
     NS_ASSERT(LinkExists(address));
     return m_addressMap.find(address)->second;
 }
+
+/******************************
+ * END OF GETTERS AND SETTERS *
+ ******************************/
 
 void
 BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
@@ -286,87 +289,72 @@ BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
 }
 
 Ptr<BleLink>
-BleBBManager::CreateLinkScheduled(Ptr<BleBBManager> otherBBManager,
-                                  BleLinkManager::Role myRole,
-                                  bool scheduled,
-                                  uint32_t nbTxWindowOffset,
-                                  uint32_t nbConnectionInterval)
+BleBBManager::CreateLinkScheduled(BleAccessAddress accessAddress,
+                                  uint32_t connInterval,
+                                  uint32_t txWindowOffset,
+                                  uint32_t txWindowSize)
 {
     NS_LOG_FUNCTION(this);
 
-    // Create a link manager and let the link manager
-    // set up the link
-    Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
-    Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
+    m_advLinkManager->SetupLink(connInterval, txWindowOffset, txWindowSize);
 
-    NS_ASSERT(myLinkManager->GetQueue());
+    AddLinkManager(m_advLinkManager);
 
-    myLinkManager->SetBBManager(this);
-    otherLinkManager->SetBBManager(otherBBManager);
-
-    Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
-    int mapSize = 15;
-    std::vector<uint8_t> chmap;
-    for (int i = 0; i < mapSize; i++)
-    {
-        chmap.push_back(randT->GetInteger(0, 36));
-    }
-    // std::vector<uint8_t> chmap = {1,4,7,9,11};
-    uint8_t hopIncr = 2;
-
-    myLinkManager->SetUsedChannels((chmap));
-    otherLinkManager->SetUsedChannels((chmap));
-    myLinkManager->SetHopIncrement(hopIncr);
-    otherLinkManager->SetHopIncrement(hopIncr);
-
-    myLinkManager->SetupLink(myRole,
-                             otherLinkManager,
-                             scheduled,
-                             nbTxWindowOffset,
-                             nbConnectionInterval);
-
-    this->AddLinkManager(myLinkManager);
-    otherBBManager->AddLinkManager(otherLinkManager);
-
-    return myLinkManager->GetAssociatedLink();
+    return m_advLinkManager->GetAssociatedLink();
 }
 
 Ptr<BleLink>
-BleBBManager::CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role myRole)
+BleBBManager::CreateLink(Mac48Address advAddr)
 {
     NS_LOG_FUNCTION(this);
 
-    // Create a link manager and let the link manager
-    // set up the link
-    Ptr<BleLinkManager> myLinkManager = CreateObject<BleLinkManager>();
-    Ptr<BleLinkManager> otherLinkManager = CreateObject<BleLinkManager>();
-
-    NS_ASSERT(myLinkManager->GetQueue());
-
-    myLinkManager->SetBBManager(this);
-    otherLinkManager->SetBBManager(otherBBManager);
-
+    // Connection parameters
+    uint32_t txWindowSize = 5000;   // 4*1250 in Microseconds
+    uint32_t txWindowOffset = 1250; // 1*1250 in Microseconds
+    uint32_t connInterval = 125000; // 10*1250 in Microseconds
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
-    int mapSize = 15;
-    std::vector<uint8_t> chmap;
-    for (int i = 0; i < mapSize; i++)
+    uint8_t mapSize = 15;
+    std::vector<uint8_t> chMap;
+    for (uint8_t i = 0; i < mapSize; i++)
     {
-        chmap.push_back(randT->GetInteger(1, 37));
+        chMap.push_back(randT->GetInteger(0, 36));
     }
-    // std::vector<uint8_t> chmap = {1,4,7,9,11};
-    uint8_t hopIncr = 2;
+    uint8_t hop = CreateObject<UniformRandomVariable>()->GetInteger(5, 16);
 
-    myLinkManager->SetUsedChannels((chmap));
-    otherLinkManager->SetUsedChannels((chmap));
-    myLinkManager->SetHopIncrement(hopIncr);
-    otherLinkManager->SetHopIncrement(hopIncr);
+    // Assign Access address to the link
+    BleAccessAddress accessAddress = AssignAccessAddress(advAddr);
 
-    myLinkManager->SetupLink(myRole, otherLinkManager, false, 0, 0);
+    // Generate CONNECT_IND and enqueue it
+    uint8_t winSize = txWindowSize / 1250;
+    uint16_t winOffset = txWindowOffset / 1250;
+    uint16_t interval = connInterval / 1250;
+    uint64_t chM = 0;
+    for (size_t i = 0; i < chMap.size(); i++)
+    {
+        chM |= chMap[i] << i;
+    }
+    ConnectIndHeader connectInd;
+    connectInd.SetInitA(m_address);
+    connectInd.SetAdvA(m_scanLinkManager->GetPeerAddress());
+    connectInd.SetAccessAddress(accessAddress);
+    connectInd.SetWinSize(winSize);
+    connectInd.SetWinOffset(winOffset);
+    connectInd.SetInterval(interval);
+    connectInd.SetChM(chM);
+    connectInd.SetChM(hop);
+    Ptr<Packet> payload = Create<Packet>();
+    payload->AddHeader(connectInd);
+    m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
 
-    this->AddLinkManager(myLinkManager);
-    otherBBManager->AddLinkManager(otherLinkManager);
+    m_scanLinkManager->SetUsedChannels(chMap);
+    m_scanLinkManager->SetHopIncrement(hop);
 
-    return myLinkManager->GetAssociatedLink();
+    // Create an associated link
+    m_scanLinkManager->SetupLink(connInterval, txWindowOffset, txWindowSize);
+
+    AddLinkManager(m_scanLinkManager);
+
+    return m_scanLinkManager->GetAssociatedLink();
 }
 
 bool
@@ -486,16 +474,10 @@ BleBBManager::SetupAdvEvent()
     NS_LOG_FUNCTION(this);
 
     // Generating advertising PDU
-    uint8_t buffer[6];
-    GetAddress().CopyTo(buffer);
-    std::reverse(std::begin(buffer), std::end(buffer));
-    uint8_t flags[3] = {0x02, 0x01, 0x1a};
-    uint8_t txTempLevel[3] = {0x02, 0x0a, 0x07};
-    uint8_t data[12];
-    std::copy(buffer, buffer + 6, data);
-    std::copy(flags, flags + 3, data + 6);
-    std::copy(txTempLevel, txTempLevel + 3, data + 9);
-    Ptr<Packet> packet = Create<Packet>(data, 12);
+    AdvIndHeader advInd;
+    advInd.SetAdvA(m_address);
+    Ptr<Packet> payload = Create<Packet>();
+    payload->AddHeader(advInd);
 
     // Create and setup the advertising link manager
     m_advLinkManager = CreateObject<BleLinkManager>(); // last adv link manager will dispose
@@ -503,7 +485,7 @@ BleBBManager::SetupAdvEvent()
     m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
 
     // Enqueue the advertising PDU
-    m_advLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
+    m_advLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
 }
 
 void
@@ -515,6 +497,53 @@ BleBBManager::SetupScanEvent()
     m_scanLinkManager = CreateObject<BleLinkManager>(); // last scan link manager will dispose
     m_scanLinkManager->SetBBManager(this);
     m_scanLinkManager->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
+}
+
+void
+BleBBManager::ReceiveAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type)
+{
+    NS_LOG_FUNCTION(this);
+
+    Ptr<BleLinkManager> lm = GetActiveLinkManager();
+    switch (type)
+    {
+    case BleLinkLayerHeader::ADV_IND: {
+        NS_ASSERT_MSG(lm == m_scanLinkManager, "Wrong active link manager!");
+        AdvIndHeader advInd;
+        payload->PeekHeader(advInd);
+        Mac48Address advAddr = advInd.GetAdvA();
+        if (lm->GetState() == BleLinkManager::SCANNING)
+        {
+            // Record the advertiser's MAC address
+            lm->SetPeerAddress(advAddr);
+            // 1. Switch to INITIATING STATE
+            // 2. Start scanning until another ADV_IND from the same advertiser is received
+            lm->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
+        }
+        else if (lm->GetState() == BleLinkManager::INITIATING)
+        {
+            if (advAddr == lm->GetPeerAddress())
+            {
+                // If receive another ADV_IND from the same advertisier,
+                // 1. Create a P2P link
+                // 2. Switch to the CONNECTION STATE
+                // 3. Send CONNECT_IND
+                CreateLink(advAddr);
+                lm->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
+            }
+        }
+        break;
+    }
+    case BleLinkLayerHeader::CONNECT_IND: {
+        NS_ASSERT_MSG(lm == m_advLinkManager, "Wrong active link manager!");
+        ConnectIndHeader connectInd;
+        payload->PeekHeader(connectInd);
+        // CreateLinkScheduled();
+    }
+    break;
+    default:
+        break;
+    }
 }
 
 } // namespace ns3

@@ -328,7 +328,7 @@ BleHelper::GetNordicBleHeader(NordicBleHeader& header,
                               Time deltaTime)
 {
     header.SetPayloadLength(10 + packet->GetSize());
-    header.IncrementPacketCounter();
+    header.SetPacketCounter(1);
     header.SetPacketType(packetType);
 
     // Check CRC
@@ -346,7 +346,7 @@ BleHelper::GetNordicBleHeader(NordicBleHeader& header,
 
     header.SetChannel(channelIndex);
     header.SetRSSI(rssi);
-    header.IncrementEventCounter();
+    header.SetEventCounter(0);
     header.SetDeltaTime(deltaTime);
 }
 
@@ -645,30 +645,6 @@ BleHelper::InstallNetworkApplication(std::string type,
     factory.Set(n6, v6);
     factory.Set(n7, v7);
     m_netApp.push_back(factory);
-}
-
-void
-BleHelper::CreateAllLinks(NetDeviceContainer c, bool scheduled, uint32_t nbConnInterval)
-{
-    NS_LOG_FUNCTION(this);
-    uint32_t nbOffset = 0;
-    for (NetDeviceContainer::Iterator i = c.Begin(); i != c.End(); ++i)
-    {
-        Ptr<NetDevice> netDevice = (*i);
-        Ptr<BleNetDevice> BleND1 = DynamicCast<BleNetDevice>(netDevice);
-        for (NetDeviceContainer::Iterator j = i + 1; j != c.End(); ++j)
-        {
-            Ptr<NetDevice> netDevice2 = (*j);
-            Ptr<BleNetDevice> BleND2 = DynamicCast<BleNetDevice>(netDevice2);
-            Ptr<BleLink> link2 =
-                BleND1->GetBBManager()->CreateLinkScheduled(BleND2->GetBBManager(),
-                                                            BleLinkManager::Role::LL_CENTRAL_ROLE,
-                                                            scheduled,
-                                                            nbOffset,
-                                                            nbConnInterval);
-            nbOffset++;
-        }
-    }
 }
 
 } // namespace ns3

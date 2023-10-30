@@ -44,15 +44,17 @@ class NordicBleHeader : public Header
     void Print(std::ostream& os) const override;
 
     /**
-     * Set the length of the payload
+     * Set the length of the payload.
      *
      * \param length the length of the payload
      */
     void SetPayloadLength(uint16_t length);
     /**
-     * Increment the number of messages sent from the Sniffer to the host or reverse
+     * Set the number of messages sent from the Sniffer to the host or reverse.
+     * 
+     * \param count the index of the current packet
      */
-    void IncrementPacketCounter();
+    void SetPacketCounter(uint16_t count);
 
     /**
      * \brief Packet Type field
@@ -124,7 +126,7 @@ class NordicBleHeader : public Header
     /**
      * Set the flags the packet.
      *
-     * \param flags the flags the packet.
+     * \param flags the flags the packet
      */
     void SetFlags(uint8_t flags);
     /**
@@ -141,12 +143,14 @@ class NordicBleHeader : public Header
      */
     void SetRSSI(uint8_t rssi);
     /**
-     * Increment the counter of the event
+     * Set the counter of the event.
+     * 
+     * \param count the index of the current event
      */
-    void IncrementEventCounter();
+    void SetEventCounter(uint16_t count);
     /**
      * Set the time from the end of the previous received packet to the beginning of this packet in
-     * microseconds
+     * microseconds.
      *
      * \param time the delta time
      */
@@ -157,16 +161,15 @@ class NordicBleHeader : public Header
     uint8_t m_boardId;          //!< Sniffer device the message is to or from
     uint16_t m_lengthOfPayload; //!< Length of the payload
     uint8_t m_protocolVersion;  //!< Version of this protocol
-    static uint16_t
-        m_packetCounter;     //!< A count of messages sent from the Sniffer to the host or reverse
-    PacketType m_packetType; //!< Indicates the type of the packet
+    uint16_t m_packetCounter; //!< A count of messages sent from the Sniffer to the host or reverse
+    PacketType m_packetType;  //!< Indicates the type of the packet
 
     /// Payload header
     uint8_t m_lengthOfPayloadHeader; //!< Length of payload header
     uint8_t m_flags;                 //!< Indication of crc check, master to slave or encrypted
     uint8_t m_channel;               //!< BLE channel index
     uint8_t m_rssi;                  //!< Absolute value of RSSI of the packet, in dBm
-    static uint16_t
+    uint16_t
         m_eventCounter; //!< Counter of packets within the connection in little-endian byte order
     Time m_deltaTime;   //!< Time from the end of the previous received packet to the beginning of
                         //!< this packet in us

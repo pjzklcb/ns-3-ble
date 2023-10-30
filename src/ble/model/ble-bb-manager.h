@@ -84,7 +84,7 @@ class BleBBManager : public Object
     ~BleBBManager();
 
     static TypeId GetTypeId();
-
+    
     /**
      * \param netDevice the Net Device to use.
      */
@@ -119,7 +119,7 @@ class BleBBManager : public Object
      * \return the current PHY State
      */
     BlePhy::State GetPhyState() const;
-    
+
     /**
      * Add a Link Manager to the list
      *
@@ -127,28 +127,24 @@ class BleBBManager : public Object
      */
     void AddLinkManager(Ptr<BleLinkManager> linkManager);
     /**
-     * Create a new link
+     * Initiator generate CONNECT_IND and creates a link.
      *
-     * \param otherBBManager the baseband manager of the peer device to be linked to
-     * \param myRole the role of the net device in this link
+     * \param advAddr the MAC address of the advertiser
      * \return the created link
      */
-    Ptr<BleLink> CreateLink(Ptr<BleBBManager> otherBBManager, BleLinkManager::Role myRole);
+    Ptr<BleLink> CreateLink(Mac48Address advAddr);
     /**
-     * Create a new link with scheduled connection parameters
+     * Advertiser creates a link with received connection parameters.
      *
-     * \param otherBBManager the baseband manager of the peer device to be linked to
-     * \param myRole the role of the net device in this link
-     * \param scheduled whether is scheduled or not
-     * \param nbTxWindowOffset transmitWindowOffset
-     * \param nbConnectionInterval connInterval
+     * \param accessAddress the Access address of the link
+     * \param connInterval connection interval
+     * \param txWindowOffset transmit window offset
+     * \param txWindowSize transmit window size
      * \return the created link
      */
-    Ptr<BleLink> CreateLinkScheduled(Ptr<BleBBManager> otherBBManager,
-                                     BleLinkManager::Role myRole,
-                                     bool scheduled,
-                                     uint32_t nbTxWindowOffset,
-                                     uint32_t nbConnectionInterval);
+    Ptr<BleLink> CreateLinkScheduled(BleAccessAddress accessAddress, uint32_t connInterval,
+                                     uint32_t txWindowOffset,
+                                     uint32_t txWindowSize);
 
     /**
      * Check if a specific link exists
@@ -210,6 +206,23 @@ class BleBBManager : public Object
     Ptr<BleLinkManager> GetActiveLinkManager() const;
 
     /**
+     * Create and setup advertising link manager and schedule an advertising event.
+     */
+    void SetupAdvEvent();
+    /**
+     * Create and setup the scanning process which trigger active or passive scanning based on the
+     * active scanning flag.
+     */
+    void SetupScanEvent();
+    /**
+     * Receive and analyze an advertising PDU.
+     *
+     * \param payload the payload of the advertising PDU
+     * \param type the type of the advertising PDU
+     */
+    void ReceiveAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type);
+
+    /**
      * Assign a fixed random variable stream number to the random variables
      * used by this model.  Return the number of streams (possibly zero) that
      * have been assigned.
@@ -220,16 +233,6 @@ class BleBBManager : public Object
      */
     int64_t AssignStreams(int64_t stream);
 
-    /**
-     * Create and setup advertising link manager and schedule an advertising event.
-     */
-    void SetupAdvEvent();
-    /**
-     * Create and setup the scanning process which trigger active or passive scanning based on the
-     * active scanning flag.
-     */
-    void SetupScanEvent();
-
   private:
     void DoDispose() override;
     void DoInitialize() override;
@@ -238,14 +241,15 @@ class BleBBManager : public Object
      * Randomly assign an Access Address to a P2P link.
      *
      * \param address the MAC Address of the peer device
+     * \return the Access Address for the link
      */
-    void AssignAccessAddress(Mac48Address address);
+    BleAccessAddress AssignAccessAddress(Mac48Address address);
     /**
      * Return the Access Address of the link corresponding to the given MAC Address of the peer
      * device.
      *
      * \param address the MAC Address of the peer device
-     * \return the Access Address fo the link
+     * \return the Access Address for the link
      */
     BleAccessAddress GetAccessAddress(Mac48Address address);
 

@@ -32,9 +32,6 @@ NS_LOG_COMPONENT_DEFINE("NordicBleHeader");
 
 NS_OBJECT_ENSURE_REGISTERED(NordicBleHeader);
 
-uint16_t NordicBleHeader::m_eventCounter = 0;
-uint16_t NordicBleHeader::m_packetCounter = 0;
-
 NordicBleHeader::NordicBleHeader()
     : m_boardId(3),
       m_lengthOfPayload(10),
@@ -171,9 +168,9 @@ NordicBleHeader::SetPayloadLength(uint16_t length)
 }
 
 void 
-NordicBleHeader::IncrementPacketCounter()
+NordicBleHeader::SetPacketCounter(uint16_t count)
 {
-    m_packetCounter = (m_packetCounter + 1) % 65536;
+    m_packetCounter = count;
 }
 
 void 
@@ -201,11 +198,11 @@ NordicBleHeader::SetRSSI(uint8_t rssi)
 }
 
 void 
-NordicBleHeader::IncrementEventCounter()
+NordicBleHeader::SetEventCounter(uint16_t count)
 {
     if (m_packetType == EVENT_CONNECT)
     {
-        m_eventCounter = (m_eventCounter + 1) % 65536;
+        m_eventCounter = count;
     }
 }
 

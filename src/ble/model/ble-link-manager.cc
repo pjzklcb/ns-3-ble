@@ -223,79 +223,6 @@ BleLinkManager::NextState()
     SetState(nextState);
 }
 
-// The BB Manager represents a device in a link
-void
-BleLinkManager::SetupLink(BleLinkManager::Role myRole,
-                          Ptr<BleLinkManager> otherLinkManager,
-                          bool scheduled,
-                          uint32_t nbTxWindowOffset,
-                          uint32_t nbConnectionInterval)
-{
-    NS_LOG_FUNCTION(this << myRole);
-    m_expectedRole = myRole;
-
-    Ptr<BleLink> link = CreateObject<BleLink>();
-    SetAssociatedLink(link);
-    otherLinkManager->SetAssociatedLink(link);
-
-    // If SLAVE: start advertising in order to find master
-    //
-    // to start: assume that links are created instantly
-    // and receiver is found immediately.
-    if (m_expectedRole == LL_PERIPHERAL_ROLE)
-    {
-        link->AddSlave(GetBBManager());
-        link->SetMaster(otherLinkManager->GetBBManager());
-        link->SetLinkType(BleLink::LinkType::POINT_TO_POINT_LINK);
-        otherLinkManager->m_expectedRole = LL_CENTRAL_ROLE;
-    }
-    else if (m_expectedRole == LL_CENTRAL_ROLE)
-    {
-        link->AddSlave(otherLinkManager->GetBBManager());
-        link->SetMaster(GetBBManager());
-        link->SetLinkType(BleLink::LinkType::POINT_TO_POINT_LINK);
-        otherLinkManager->m_expectedRole = LL_PERIPHERAL_ROLE;
-    }
-    else // STANDBY and CONNECTIONLESS can be different,
-         // but lets start with connected links
-         // For CONNECTIONLESS: use other SetupLink function
-    {
-        link->SetMaster(GetBBManager());
-        link->SetLinkType(BleLink::LinkType::UNCONNECTED_LINK);
-    }
-    link->SetChannel(GetBBManager()->GetLinkController()->GetChannelBasedOnChannelIndex(0));
-
-    int connInterval = nbConnectionInterval; // 3200
-    int txWindowSize = 5000;                 // 4*1250; // in Microseconds
-    int txWindowOffset = nbTxWindowOffset * (txWindowSize / 1250 + 1);
-
-    if (scheduled)
-    {
-        link->SetConnInterval(MicroSeconds(connInterval * 1250));
-        link->SetTxWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        link->SetTxWindowSize(MicroSeconds(txWindowSize));
-    }
-    else
-    // Random connection parameters
-    {
-        Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
-        randT->SetAttribute("Max", DoubleValue(3200));
-        if (connInterval == 0)
-            connInterval = randT->GetInteger(6, 3200);
-        txWindowOffset = randT->GetInteger(0, connInterval);
-        link->SetConnInterval(MicroSeconds(connInterval * 1250));
-        link->SetTxWindowOffset(MicroSeconds(txWindowOffset * 1250));
-        link->SetTxWindowSize(MilliSeconds(5));
-    }
-
-    NS_LOG_INFO("For link " << link << " connInterval = " << connInterval * 1250
-                            << "us, txWindowOffset = " << txWindowOffset * 1250
-                            << "us, WindowSize = 5 ms ");
-
-    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, this);
-    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, otherLinkManager);
-}
-
 int64_t
 BleLinkManager::AssignStreams(int64_t stream)
 {
@@ -490,9 +417,53 @@ BleLinkManager::GetScanWindow() const
     return m_scanWindow;
 }
 
+void
+BleLinkManager::SetPeerAddress(Mac48Address address)
+{
+    m_peerAddress = address;
+}
+
+Mac48Address
+BleLinkManager::GetPeerAddress() const
+{
+    return m_peerAddress;
+}
+
 /****************************
  * END OF GETTERS & SETTERS *
  ***************************/
+
+void
+BleLinkManager::SetupLink(uint32_t connInterval, uint32_t txWindowOffset, uint32_t txWindowSize)
+{
+    NS_LOG_FUNCTION(this);
+
+    Ptr<BleLink> link = CreateObject<BleLink>();
+    SetAssociatedLink(link);
+    link->SetLinkType(BleLink::LinkType::POINT_TO_POINT_LINK);
+
+    if (m_expectedRole == LL_PERIPHERAL_ROLE)
+    {
+        link->AddSlave(m_bbManager);
+    }
+    else if (m_expectedRole == LL_CENTRAL_ROLE)
+    {
+        link->SetMaster(m_bbManager);
+    }
+
+    link->SetChannel(m_bbManager->GetLinkController()->GetChannelBasedOnChannelIndex(0));
+
+    link->SetConnInterval(MicroSeconds(connInterval));
+    link->SetTxWindowOffset(MicroSeconds(txWindowOffset));
+    link->SetTxWindowSize(MicroSeconds(txWindowSize));
+
+    NS_LOG_INFO("For link " << link << ", connInterval = " << connInterval
+                            << "us, txWindowOffset = " << txWindowOffset
+                            << "us, WindowSize = " << txWindowSize << "us");
+
+    Simulator::ScheduleNow(&BleLinkManager::PrepareNextTxWindow, this);
+}
+
 void
 BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
 {
@@ -502,13 +473,18 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
 
     if (m_state == ADVERTISING)
     {
-        NS_LOG_INFO("Start an advertising event.");
         Simulator::ScheduleNow(&BleLinkManager::StartAdvEvent, this);
     }
-    else if (m_state == SCANNING)
+    else if (m_state == SCANNING || m_state == INITIATING)
     {
-        NS_LOG_INFO("Start a scanning window.");
         StartScanWindow();
+    }
+    else if (m_state == MASTER)
+    {
+        Simulator::Schedule(MicroSeconds(T_IFS),
+                            &BleLinkManager::SendAdvPdu,
+                            this,
+                            BleLinkLayerHeader::CONNECT_IND);
     }
 }
 
@@ -529,6 +505,12 @@ BleLinkManager::StartAdvEvent()
         NS_LOG_WARN("Device is under control of some other link managers.");
         return;
     }
+    // if (m_bbManager->GetActiveLinkManager() && m_bbManager->GetActiveLinkManager()->GetState() !=
+    // SCANNING)
+    // {
+    //     NS_LOG_WARN("Device is under control of some other link managers.");
+    //     return;
+    // }
     m_bbManager->SetActiveLinkManager(this);
 
     // Reset the advertising channels
@@ -551,7 +533,7 @@ BleLinkManager::StartAdvSubEvent()
     m_advChMap.erase(m_advChMap.begin() + idx);
     m_bbManager->GetPhy()->SetChannelIndex(ch);
 
-    SendAdvPdu();
+    SendAdvPdu(BleLinkLayerHeader::ADV_IND);
 }
 
 void
@@ -569,7 +551,7 @@ BleLinkManager::EndAdvEvent()
 }
 
 void
-BleLinkManager::SendAdvPdu()
+BleLinkManager::SendAdvPdu(BleLinkLayerHeader::BleAdvPduType type)
 {
     NS_LOG_FUNCTION(this);
 
@@ -580,7 +562,7 @@ BleLinkManager::SendAdvPdu()
 
         BleLinkLayerHeader header;
         header = BleLinkLayerHeader(ADVERTISING_PDU);
-        header.SetPduType(BleLinkLayerHeader::ADV_IND);
+        header.SetPduType(type);
         header.SetLength(packet->GetSize());
         SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
     }
@@ -599,7 +581,7 @@ BleLinkManager::StartScanWindow()
 {
     NS_LOG_FUNCTION(this);
 
-    NS_LOG_INFO("Start a scan window.");
+    NS_LOG_INFO("Start a scan window with STATE=" << m_state);
     // Schedule the next advertising event
     m_scanStart = Simulator::Schedule(m_scanInterval, &BleLinkManager::StartScanWindow, this);
     NS_LOG_INFO("Next scan window is scheduled in: " << m_scanInterval);
@@ -690,16 +672,21 @@ BleLinkManager::ReceivePdu(Ptr<Packet> pdu)
 {
     NS_LOG_FUNCTION(this << pdu);
 
-    BleLinkLayerHeader header = BleLinkLayerHeader(ADVERTISING_PDU);
-    pdu->PeekHeader(header);
+    BleLinkLayerHeader llHeader = BleLinkLayerHeader(ADVERTISING_PDU);
+    pdu->PeekHeader(llHeader);
+    Ptr<Packet> payload = pdu->Copy();
+    payload->RemoveHeader(llHeader);
+
     if (!GetAssociatedLink())
     {
-        switch (header.GetPduType())
+        switch (llHeader.GetPduType())
         {
         case BleLinkLayerHeader::ADV_IND:
-            if (m_state == SCANNING)
+            if (m_state == SCANNING || m_state == INITIATING)
             {
                 m_scanEnd.Cancel();
+                m_scanStart.Cancel();
+                m_bbManager->ReceiveAdvPdu(payload, BleLinkLayerHeader::ADV_IND);
             }
             break;
         case BleLinkLayerHeader::CONNECT_IND:
@@ -707,6 +694,7 @@ BleLinkManager::ReceivePdu(Ptr<Packet> pdu)
             {
                 m_advSubEvent.Cancel();
                 m_advEnd.Cancel();
+                m_bbManager->ReceiveAdvPdu(payload, BleLinkLayerHeader::CONNECT_IND);
             }
             break;
         default:

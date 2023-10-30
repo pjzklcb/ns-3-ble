@@ -87,39 +87,47 @@ class BleLinkManager : public Object
     static TypeId GetTypeId();
 
     /**
-     * Set the state of Link Layer
+     * Set the state of Link Layer.
      *
      * \param state the state of the LL to be set
      */
     void SetState(State state);
     /**
-     * Return the current state of Link Layer
+     * Return the current state of Link Layer.
      *
      * \return the current state of Link Layer
      */
     State GetState() const;
     /**
-     * Transfer the Link Layer state machine to the next state
+     * Transfer the Link Layer state machine to the next state based on the exprected role.
      */
     void NextState();
 
     /**
-     * Setup a Link to a specific receiver with the role as expected role at the end of the setup
-     * process. FYI, nbConnectionInterval == 0 means random connectioninterval
+     * Record the MAC address of the advertiser that want to be connected with.
      *
-     * \param myRole the expected role of the device
-     * \param otherLinkManager the link manager of the peer device
-     * \param scheduled whether the connection parameters are preset or not
-     * \param nbTxWindowOffset transmitWindowOffset
-     * \param nbConnectionInterval connInterval
+     * \param address the MAC address of the connectable advertiser
      */
-    void SetupLink(Role myRole,
-                   Ptr<BleLinkManager> otherLinkManager,
-                   bool scheduled,
-                   uint32_t nbTxWindowOffset,
-                   uint32_t nbConnectionInterval);
+    void SetPeerAddress(Mac48Address address);
     /**
-     * Setup a link manager for advertising or scanning.
+     * Return the MAC address of the advertiser that want to be connected with.
+     *
+     * \return the MAC address of the connectable advertiser
+     */
+    Mac48Address GetPeerAddress() const;
+
+    /**
+     * Create and setup a Link to a specific receiver with the role as expected role at the end of
+     * the setup process. FYI, connInterval == 0 means random connectioninterval
+     *
+     * \param connInterval connection interval
+     * \param txWindowOffset transmit window offset
+     * \param txWindowSize transmit window size
+     */
+    void SetupLink(uint32_t connInterval, uint32_t tWindowOffset, uint32_t txWindowSize);
+
+    /**
+     * Setup a link manager after the state transferred.
      *
      * \param role the expected role of the device
      */
@@ -347,8 +355,10 @@ class BleLinkManager : public Object
     void EndAdvEvent();
     /**
      * Transmit an advertising PDU.
+     *
+     * \param type the type of the Advertising PDU
      */
-    void SendAdvPdu();
+    void SendAdvPdu(BleLinkLayerHeader::BleAdvPduType type);
 
     /**
      * \param interval the interval between two scan windows.
@@ -380,15 +390,13 @@ class BleLinkManager : public Object
      */
     void SendNextPdu();
 
-    BleAccessAddress m_address;            //!< Access Address of the link
     Ptr<DropTailQueue<QueueItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;         //!< associated baseband manager
     State m_state;                         //!< current LL state
     Role m_expectedRole;                   //!< expected role of the device in the associated link
     std::vector<uint8_t> m_advChMap;       //!< primary advertising channel indices
     Ptr<BleLink> m_associatedLink;         //!< the associated link
-    Ptr<BlePhyChannelPdu> m_currentPdu;    //!< the PDU to be transmitted next
-    bool m_currentIsDummy;                 //!< true if there is no data in the current PDU
+    Mac48Address m_peerAddress;            //!< the MAC address of the peer device
 
     /// Advertising parameters
     EventId m_advStart;    //!< advertising start
@@ -412,6 +420,8 @@ class BleLinkManager : public Object
     EventId m_endOfCurrentWindow;         //!< end of current TxWindow
     Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
     Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
+    Ptr<BlePhyChannelPdu> m_currentPdu;   //!< the PDU to be transmitted next
+    bool m_currentIsDummy;                //!< true if there is no data in the current PDU
 
     /// Local flow control parameters
     bool m_nextExpectedSeqNum; //!< next expected sequence number in local

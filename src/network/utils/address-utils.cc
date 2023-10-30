@@ -71,6 +71,19 @@ WriteTo(Buffer::Iterator& i, Mac48Address ad)
 }
 
 void
+WriteTo(Buffer::Iterator& i, Mac48Address ad, bool reverse)
+{
+    NS_LOG_FUNCTION(&i << &ad);
+    uint8_t mac[6];
+    ad.CopyTo(mac);
+    if (reverse)
+    {
+        std::reverse(std::begin(mac), std::end(mac));
+    }
+    i.Write(mac, 6);
+}
+
+void
 WriteTo(Buffer::Iterator& i, Mac16Address ad)
 {
     NS_LOG_FUNCTION(&i << &ad);
@@ -132,6 +145,19 @@ ReadFrom(Buffer::Iterator& i, Mac48Address& ad)
     NS_LOG_FUNCTION(&i << &ad);
     uint8_t mac[6];
     i.Read(mac, 6);
+    ad.CopyFrom(mac);
+}
+
+void
+ReadFrom(Buffer::Iterator& i, Mac48Address& ad, bool reverse)
+{
+    NS_LOG_FUNCTION(&i << &ad);
+    uint8_t mac[6];
+    i.Read(mac, 6);
+    if (reverse)
+    {
+        std::reverse(std::begin(mac), std::end(mac));
+    }
     ad.CopyFrom(mac);
 }
 
