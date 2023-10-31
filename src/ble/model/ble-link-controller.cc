@@ -244,19 +244,18 @@ BleLinkController::PrepareForReception(Ptr<BleLinkManager> lm)
 }
 
 void
-BleLinkController::StartPacketTransmission(Ptr<BleLinkManager> lm)
+BleLinkController::SendAirInterfacePacket(Ptr<BleLinkManager> lm)
 {
     NS_LOG_FUNCTION(this);
     NS_ASSERT(lm->GetCurrentPdu());
 
     BleAccessAddress accessAddress;
-    if (lm->GetAssociatedLink())
+    if (lm->IsConnected())
     {
         accessAddress = lm->GetAssociatedLink()->GetAccessAddress();
     }
     else
     {
-        // If there is no associated link, then it's an advertising PDU
         accessAddress = BleAccessAddress::GetBroadcast();
     }
 
@@ -318,8 +317,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
     if (!lm->GetAssociatedLink() && accessAddress == BleAccessAddress::GetBroadcast())
     {
         NS_LOG_INFO("Received an advertising PDU.");
-        m_ackChecked(pdu);
-        // lm->ReceivePdu(pdu);
+        lm->ReceivePdu(pdu);
     }
     else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
     {
@@ -375,6 +373,12 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
     //         this->GetBBManager()->SetActiveLinkManager(0);
     //     }
     // }
+}
+
+void
+BleLinkController::ReceiveError(Ptr<Packet> packet)
+{
+    NS_LOG_FUNCTION(this);
 }
 
 } // namespace ns3

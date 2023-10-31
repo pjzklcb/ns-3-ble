@@ -187,11 +187,11 @@ BleTestCase2::DoRun(void)
         "Dev0 has a link to the address of dev1, but that is not possible.");
 
     NS_LOG(LOG_INFO, "First fase done, now point to point link");
-    // Second link: create a link between the 2 nodes using the CreateLink function
+    // Second link: create a link between the 2 nodes using the SetupConnection function
     Ptr<BleLink> link2 =
         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))
             ->GetBBManager()
-            ->CreateLink(DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
+            ->SetupConnection(DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
                          BleLinkManager::Role::LL_CENTRAL_ROLE);
 
     NS_TEST_ASSERT_MSG_EQ(true, true, "true doesn't equal true for some reason");
@@ -218,7 +218,7 @@ BleTestCase2::DoRun(void)
     // At this point, creating a link at startup works, let's try to create a link
     // during simulation.
     Simulator::Schedule(MilliSeconds(10),
-                        &BleBBManager::CreateLink,
+                        &BleBBManager::SetupConnection,
                         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))->GetBBManager(),
                         DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
                         BleLinkManager::Role::LL_PERIPHERAL_ROLE);
@@ -346,11 +346,11 @@ BleTestCase3::DoRun(void)
         "Dev0 has a link to the address of dev1, but that is not possible.");
 
     NS_LOG(LOG_INFO, "First fase done, now point to point link");
-    // Second link: create a link between the 2 nodes using the CreateLink function
+    // Second link: create a link between the 2 nodes using the SetupConnection function
     Ptr<BleLink> link2 =
         DynamicCast<BleNetDevice>(bleNetDevices.Get(0))
             ->GetBBManager()
-            ->CreateLink(DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
+            ->SetupConnection(DynamicCast<BleNetDevice>(bleNetDevices.Get(1))->GetBBManager(),
                          BleLinkManager::Role::LL_CENTRAL_ROLE);
 
     NS_TEST_ASSERT_MSG_EQ(true, true, "true doesn't equal true for some reason");

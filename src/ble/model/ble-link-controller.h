@@ -128,7 +128,7 @@ class BleLinkController : public Object
      *
      * \param lm the active link manager
      */
-    void StartPacketTransmission(Ptr<BleLinkManager> lm);
+    void SendAirInterfacePacket(Ptr<BleLinkManager> lm);
 
     /**
      * Prepare for the reception after the transmission
@@ -152,7 +152,7 @@ class BleLinkController : public Object
      * \param receptionError whether the packet is received correctly or not
      */
     void CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError);
-
+    void ReceiveError(Ptr<Packet> packet);
     /**
      * Trace callback for receiving a packet.
      */

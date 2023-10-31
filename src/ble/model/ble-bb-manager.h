@@ -126,25 +126,13 @@ class BleBBManager : public Object
      * \param linkManager the link manager to be added
      */
     void AddLinkManager(Ptr<BleLinkManager> linkManager);
+
     /**
      * Initiator generate CONNECT_IND and creates a link.
      *
      * \param advAddr the MAC address of the advertiser
-     * \return the created link
      */
-    Ptr<BleLink> CreateLink(Mac48Address advAddr);
-    /**
-     * Advertiser creates a link with received connection parameters.
-     *
-     * \param accessAddress the Access address of the link
-     * \param connInterval connection interval
-     * \param txWindowOffset transmit window offset
-     * \param txWindowSize transmit window size
-     * \return the created link
-     */
-    Ptr<BleLink> CreateLinkScheduled(BleAccessAddress accessAddress, uint32_t connInterval,
-                                     uint32_t txWindowOffset,
-                                     uint32_t txWindowSize);
+    void SetupConnection(Mac48Address advAddr);
 
     /**
      * Check if a specific link exists
@@ -215,12 +203,12 @@ class BleBBManager : public Object
      */
     void SetupScanEvent();
     /**
-     * Receive and analyze an advertising PDU.
+     * Parse the received advertising PDU.
      *
      * \param payload the payload of the advertising PDU
      * \param type the type of the advertising PDU
      */
-    void ReceiveAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type);
+    void HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type);
 
     /**
      * Assign a fixed random variable stream number to the random variables

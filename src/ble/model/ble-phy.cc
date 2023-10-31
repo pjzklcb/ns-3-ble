@@ -491,6 +491,12 @@ BlePhy::SetChannelIndex(uint8_t channelIndex)
     SetChannel(device->GetLinkController()->GetChannelBasedOnChannelIndex(channelIndex));
 }
 
+uint8_t
+BlePhy::GetChannelIndex() const
+{
+    return m_channelIndex;
+}
+
 bool
 BlePhy::PrepareTX(Ptr<BleAirInterfacePacket> aip)
 {

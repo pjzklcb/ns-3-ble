@@ -120,11 +120,12 @@ class BleLinkManager : public Object
      * Create and setup a Link to a specific receiver with the role as expected role at the end of
      * the setup process. FYI, connInterval == 0 means random connectioninterval
      *
+     * \param accessAddress Access address of the link
      * \param connInterval connection interval
      * \param txWindowOffset transmit window offset
      * \param txWindowSize transmit window size
      */
-    void SetupLink(uint32_t connInterval, uint32_t tWindowOffset, uint32_t txWindowSize);
+    void SetupLink(BleAccessAddress accessAddress, Time connInterval, Time txWindowOffset, Time txWindowSize);
 
     /**
      * Setup a link manager after the state transferred.
@@ -245,6 +246,11 @@ class BleLinkManager : public Object
      * \param pdu the PDU with LL header and payload
      */
     void ReceivePdu(Ptr<Packet> pdu);
+
+    /**
+     * Start a connection event.
+    */
+    void StartConnEvent();
 
     /**
      * \param md the MD bit of the received PDU

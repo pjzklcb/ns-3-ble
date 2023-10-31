@@ -186,7 +186,6 @@ BleBBManager::GetPhyState() const
 Ptr<BlePhy>
 BleBBManager::GetPhy() const
 {
-    NS_LOG_FUNCTION(this);
     return m_netDevice->GetPhy();
 }
 
@@ -288,30 +287,15 @@ BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
     }
 }
 
-Ptr<BleLink>
-BleBBManager::CreateLinkScheduled(BleAccessAddress accessAddress,
-                                  uint32_t connInterval,
-                                  uint32_t txWindowOffset,
-                                  uint32_t txWindowSize)
-{
-    NS_LOG_FUNCTION(this);
-
-    m_advLinkManager->SetupLink(connInterval, txWindowOffset, txWindowSize);
-
-    AddLinkManager(m_advLinkManager);
-
-    return m_advLinkManager->GetAssociatedLink();
-}
-
-Ptr<BleLink>
-BleBBManager::CreateLink(Mac48Address advAddr)
+void
+BleBBManager::SetupConnection(Mac48Address advAddr)
 {
     NS_LOG_FUNCTION(this);
 
     // Connection parameters
-    uint32_t txWindowSize = 5000;   // 4*1250 in Microseconds
-    uint32_t txWindowOffset = 1250; // 1*1250 in Microseconds
-    uint32_t connInterval = 125000; // 10*1250 in Microseconds
+    Time txWindowSize = MicroSeconds(5000);   // 4*1250 in Microseconds
+    Time txWindowOffset = MicroSeconds(1250); // 1*1250 in Microseconds
+    Time connInterval = MicroSeconds(125000); // 10*1250 in Microseconds
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
     uint8_t mapSize = 15;
     std::vector<uint8_t> chMap;
@@ -325,13 +309,13 @@ BleBBManager::CreateLink(Mac48Address advAddr)
     BleAccessAddress accessAddress = AssignAccessAddress(advAddr);
 
     // Generate CONNECT_IND and enqueue it
-    uint8_t winSize = txWindowSize / 1250;
-    uint16_t winOffset = txWindowOffset / 1250;
-    uint16_t interval = connInterval / 1250;
+    uint8_t winSize = txWindowSize.GetMicroSeconds() / 1250;
+    uint16_t winOffset = txWindowOffset.GetMicroSeconds() / 1250;
+    uint16_t interval = connInterval.GetMicroSeconds() / 1250;
     uint64_t chM = 0;
     for (size_t i = 0; i < chMap.size(); i++)
     {
-        chM |= chMap[i] << i;
+        chM |= 1 << chMap[i];
     }
     ConnectIndHeader connectInd;
     connectInd.SetInitA(m_address);
@@ -346,15 +330,16 @@ BleBBManager::CreateLink(Mac48Address advAddr)
     payload->AddHeader(connectInd);
     m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
 
+    // Send CONNECT_IND
+    m_scanLinkManager->StartConnEvent();
+
     m_scanLinkManager->SetUsedChannels(chMap);
     m_scanLinkManager->SetHopIncrement(hop);
 
     // Create an associated link
-    m_scanLinkManager->SetupLink(connInterval, txWindowOffset, txWindowSize);
+    m_scanLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
 
     AddLinkManager(m_scanLinkManager);
-
-    return m_scanLinkManager->GetAssociatedLink();
 }
 
 bool
@@ -500,7 +485,7 @@ BleBBManager::SetupScanEvent()
 }
 
 void
-BleBBManager::ReceiveAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type)
+BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type)
 {
     NS_LOG_FUNCTION(this);
 
@@ -508,7 +493,8 @@ BleBBManager::ReceiveAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTy
     switch (type)
     {
     case BleLinkLayerHeader::ADV_IND: {
-        NS_ASSERT_MSG(lm == m_scanLinkManager, "Wrong active link manager!");
+        NS_ASSERT_MSG(lm == m_scanLinkManager, "Only scanLinkManager can deal with ADV_IND!");
+        // Parsing ADV_IND payload
         AdvIndHeader advInd;
         payload->PeekHeader(advInd);
         Mac48Address advAddr = advInd.GetAdvA();
@@ -525,20 +511,52 @@ BleBBManager::ReceiveAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTy
             if (advAddr == lm->GetPeerAddress())
             {
                 // If receive another ADV_IND from the same advertisier,
-                // 1. Create a P2P link
-                // 2. Switch to the CONNECTION STATE
-                // 3. Send CONNECT_IND
-                CreateLink(advAddr);
-                lm->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
+                // 1. Send CONNECT_IND
+                // 2. Create a P2P link
+                // 3. After TX done, switch to the CONNECTION STATE
+                SetupConnection(advAddr);
             }
         }
         break;
     }
     case BleLinkLayerHeader::CONNECT_IND: {
-        NS_ASSERT_MSG(lm == m_advLinkManager, "Wrong active link manager!");
+        NS_ASSERT_MSG(lm == m_advLinkManager, "Only advLinkManager can deal with CONNECT_IND!");
+        // Parsing CONNECT_IND payload
         ConnectIndHeader connectInd;
         payload->PeekHeader(connectInd);
-        // CreateLinkScheduled();
+        if (connectInd.GetAdvA() != m_address)
+        {
+            NS_LOG_INFO("Received a CONNECT_IND for device with address =" << connectInd.GetAdvA());
+            return;
+        }
+        Mac48Address initAddr = connectInd.GetInitA();
+        BleAccessAddress accessAddress = connectInd.GetAccessAddress();
+        m_addressMap.insert(std::pair<Mac48Address, BleAccessAddress>(initAddr, accessAddress));
+
+        Time connInterval = MicroSeconds(connectInd.GetInterval() * 1250);
+        Time txWindowOffset = MicroSeconds(connectInd.GetWinOffset() * 1250);
+        Time txWindowSize = MicroSeconds(connectInd.GetWinSize() * 1250);
+        uint64_t chM = connectInd.GetChM();
+        std::vector<uint8_t> chMap;
+        for (uint8_t i = 0; i < 37; i++)
+        {
+            if (chM & (1 << i))
+            {
+                chMap.push_back(i);
+            }
+        }
+        uint8_t hop = connectInd.GetHop();
+
+        m_scanLinkManager->SetUsedChannels(chMap);
+        m_scanLinkManager->SetHopIncrement(hop);
+
+        // Create an associated link
+        m_advLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
+        AddLinkManager(m_advLinkManager);
+
+        // 1. Switch to CONNECTION STATE
+        // 2. Prepare the TX Window as Peripheral
+        m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
     }
     break;
     default:

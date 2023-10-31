@@ -63,18 +63,18 @@ class BleLinkLayerHeader : public Header
         ADV_DIRECT_IND,
         ADV_NONCONN_IND,
         SCAN_REQ,
-        AUX_SCAN_REQ,
+        // AUX_SCAN_REQ,  // Secondary advertising channel
         SCAN_RSP,
         CONNECT_IND,
-        AUX_CONNECT_REQ,
+        // AUX_CONNECT_REQ,
         ADV_SCAN_IND,
         ADV_EXT_IND,
         AUX_ADV_IND,
-        AUX_SCAN_RSP,
-        AUX_SYNC_IND,
-        AUX_CHAIN_IND,
-        AUX_SYNC_SUBEVENT_IND,
-        AUX_SYNC_SUBEVENT_RSP,
+        // AUX_SCAN_RSP,
+        // AUX_SYNC_IND,
+        // AUX_CHAIN_IND,
+        // AUX_SYNC_SUBEVENT_IND,
+        // AUX_SYNC_SUBEVENT_RSP,
         AUX_CONNECT_RSP
     };
 

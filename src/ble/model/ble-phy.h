@@ -178,6 +178,7 @@ class BlePhy : public SpectrumPhy
     void SetReceiverMode(bool receiver);
 
     void SetChannelIndex(uint8_t channelIndex);
+    uint8_t GetChannelIndex() const;
     void SetPower(double power);
     void SetBandwidth(uint32_t bandwidth);
 

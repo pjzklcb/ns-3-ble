@@ -235,7 +235,6 @@ BleNetDevice::GetQueue() const
 Ptr<BlePhy>
 BleNetDevice::GetPhy() const
 {
-    NS_LOG_FUNCTION(this);
     return m_phy;
 }
 
