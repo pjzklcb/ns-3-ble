@@ -306,7 +306,7 @@ class BleLinkManager : public Object
     /**
      * Channel Selection algorithm
      */
-    void ManageChannelSelection();
+    void ChannelSelectionAlgorithm1();
     /**
      * Check if the input channel is in the channel map.
      *
@@ -422,8 +422,8 @@ class BleLinkManager : public Object
                               //!< establishment.
                               //!< This value is set to false by SetLastTimeConnectionEstablished(),
                               //!< and set to true by SetLastTxWindowTime()
-    EventId m_nextWindow;     //!< next TxWindow
-    EventId m_endOfCurrentWindow;         //!< end of current TxWindow
+    EventId m_txWindowStart;     //!< next TxWindow
+    EventId m_txWindowEnd;         //!< end of current TxWindow
     Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
     Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
     Ptr<BlePhyChannelPdu> m_currentPdu;   //!< the PDU to be transmitted next

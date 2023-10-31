@@ -345,7 +345,10 @@ ConnectIndHeader::Serialize(Buffer::Iterator start) const
     start.WriteHtolsbU16(m_llData.interval);
     start.WriteHtolsbU16(m_llData.latency);
     start.WriteHtolsbU16(m_llData.timeout);
-    start.WriteHtolsbU16(m_llData.chM);
+    for (uint8_t idx = 0; idx < 5; idx++)
+    {
+        start.WriteU8((m_llData.chM >> (8 * idx)) & 0xff);
+    }
     start.WriteU8(val);
 }
 
@@ -361,6 +364,19 @@ ConnectIndHeader::Deserialize(Buffer::Iterator start)
     {
         m_llData.crcInit |= i.ReadU8() << (8 * idx);
     }
+    m_llData.winSize = i.ReadU8();
+    m_llData.winOffset = i.ReadLsbtohU16();
+    m_llData.interval = i.ReadLsbtohU16();
+    m_llData.latency = i.ReadLsbtohU16();
+    m_llData.timeout = i.ReadLsbtohU16();
+    for (uint8_t idx = 0; idx < 5; idx++)
+    {
+        uint64_t ctrl = i.ReadU8();
+        m_llData.chM |= ctrl << (8 * idx);
+    }
+    uint8_t ctrl = i.ReadU8();
+    m_llData.hop = ctrl & 0x1f;
+    m_llData.sca = (ctrl >> 5) & 0x07;
 
     return i.GetDistanceFrom(start);
 }

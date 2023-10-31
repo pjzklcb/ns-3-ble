@@ -179,7 +179,6 @@ BleBBManager::GetAddress() const
 BlePhy::State
 BleBBManager::GetPhyState() const
 {
-    NS_LOG_FUNCTION(this);
     return GetPhy()->GetState();
 }
 
@@ -212,6 +211,7 @@ BleBBManager::GetActiveLinkManager() const
 void
 BleBBManager::SetActiveLinkManager(Ptr<BleLinkManager> lm)
 {
+    NS_LOG_FUNCTION(this << lm);
     if (lm)
     {
         NS_ASSERT(!m_activeLinkManager);
@@ -293,8 +293,8 @@ BleBBManager::SetupConnection(Mac48Address advAddr)
     NS_LOG_FUNCTION(this);
 
     // Connection parameters
-    Time txWindowSize = MicroSeconds(5000);   // 4*1250 in Microseconds
-    Time txWindowOffset = MicroSeconds(1250); // 1*1250 in Microseconds
+    Time txWindowSize = MicroSeconds(2500);   // 4*1250 in Microseconds
+    Time txWindowOffset = MicroSeconds(5000); // 1*1250 in Microseconds
     Time connInterval = MicroSeconds(125000); // 10*1250 in Microseconds
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
     uint8_t mapSize = 15;
@@ -315,7 +315,7 @@ BleBBManager::SetupConnection(Mac48Address advAddr)
     uint64_t chM = 0;
     for (size_t i = 0; i < chMap.size(); i++)
     {
-        chM |= 1 << chMap[i];
+        chM |= 1ULL << chMap[i];
     }
     ConnectIndHeader connectInd;
     connectInd.SetInitA(m_address);
@@ -325,7 +325,7 @@ BleBBManager::SetupConnection(Mac48Address advAddr)
     connectInd.SetWinOffset(winOffset);
     connectInd.SetInterval(interval);
     connectInd.SetChM(chM);
-    connectInd.SetChM(hop);
+    connectInd.SetHop(hop);
     Ptr<Packet> payload = Create<Packet>();
     payload->AddHeader(connectInd);
     m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
@@ -487,7 +487,7 @@ BleBBManager::SetupScanEvent()
 void
 BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type)
 {
-    NS_LOG_FUNCTION(this);
+    NS_LOG_FUNCTION(this << type);
 
     Ptr<BleLinkManager> lm = GetActiveLinkManager();
     switch (type)
@@ -540,15 +540,15 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
         std::vector<uint8_t> chMap;
         for (uint8_t i = 0; i < 37; i++)
         {
-            if (chM & (1 << i))
+            if (chM & (1ULL << i))
             {
                 chMap.push_back(i);
             }
         }
         uint8_t hop = connectInd.GetHop();
 
-        m_scanLinkManager->SetUsedChannels(chMap);
-        m_scanLinkManager->SetHopIncrement(hop);
+        m_advLinkManager->SetUsedChannels(chMap);
+        m_advLinkManager->SetHopIncrement(hop);
 
         // Create an associated link
         m_advLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
@@ -557,8 +557,9 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
         // 1. Switch to CONNECTION STATE
         // 2. Prepare the TX Window as Peripheral
         m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
+
+        break;
     }
-    break;
     default:
         break;
     }

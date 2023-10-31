@@ -20,9 +20,9 @@
 #ifndef ADV_HEADER_H
 #define ADV_HEADER_H
 
+#include "ns3/ble-access-address.h"
 #include "ns3/header.h"
 #include "ns3/mac48-address.h"
-#include "ns3/ble-access-address.h"
 
 namespace ns3
 {
@@ -126,9 +126,9 @@ class ConnectIndHeader : public Header
         uint16_t interval;           //!< connInterval = interval * 1.25ms
         uint16_t latency{0};         //!< connPeripheralLatency = latency
         uint16_t timeout{0xffff};    //!< connSupervisionTimeout = timeout * 10ms
-        uint64_t chM;   //!< 1 for used channel with LSB bit for channel 0 (37-39 reserved)
-        uint8_t hop;    //!< hopIncrement (random between 5 to 16)
-        uint8_t sca{0}; //!< centralSCA determines Central's worst case sleep clock accuracy
+        uint64_t chM{0}; //!< 1 for used channel with LSB bit for channel 0 (37-39 reserved)
+        uint8_t hop;     //!< hopIncrement (random between 5 to 16)
+        uint8_t sca{0};  //!< centralSCA determines Central's worst case sleep clock accuracy
     };
 
     ConnectIndHeader();

@@ -414,6 +414,7 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
         }
         temp++;
     }
+    ChangeState(BlePhy::State::IDLE);
     // decide packet error or not
     // if(m_random->GetValue()>=per)
     if (params->GetBer() < 1)
@@ -427,7 +428,6 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
         // packet error
         m_ReceptionEnd(params->aip->GetProtocolDataUnit(), true);
     }
-    ChangeState(BlePhy::State::IDLE);
 }
 
 BlePhy::State
