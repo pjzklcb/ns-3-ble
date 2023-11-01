@@ -276,7 +276,7 @@ BleLinkController::SendAirInterfacePacket(Ptr<BleLinkManager> lm)
 // Checks if a received packet is arrived correctly or
 // needs an acknowledgement and also sends this acknowledgement
 void
-BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError)
+BleLinkController::ReceiveOk(Ptr<Packet> packet)
 {
     NS_LOG_FUNCTION(this);
     if (!GetBBManager()->GetActiveLinkManager())
@@ -296,21 +296,7 @@ BleLinkController::CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionErro
     pdu->RemoveTrailer(crc);
     if (!crc.CheckCrc24(pdu))
     {
-        receptionError = false;
-    }
-
-    if (receptionError) // Error during packet reception,
-    {
-        // Ignore broadcast for error callback
-        if (accessAddress != BleAccessAddress::GetBroadcast() ||
-            GetBBManager()->GetActiveLinkManager()->GetState() == BleLinkManager::State::SCANNING)
-        {
-            NS_LOG_ERROR("Reception ERROR: packet arrived with a too high BER. Here addr: "
-                         << GetNetDevice()->GetAddress() << " My active channel index: "
-                         << (int)GetBBManager()->GetActiveLinkManager()->GetCurrentChannelIndex());
-            m_ackCheckedError(packet);
-        }
-        return;
+        // Handle CRC error
     }
 
     Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
@@ -379,6 +365,21 @@ void
 BleLinkController::ReceiveError(Ptr<Packet> packet)
 {
     NS_LOG_FUNCTION(this);
+    if (!GetBBManager()->GetActiveLinkManager())
+    {
+        NS_LOG_DEBUG("No active link manager at this moment.");
+        return;
+    }
+
+    // Ignore broadcast for error callback
+    // if (accessAddress != BleAccessAddress::GetBroadcast() ||
+    //     GetBBManager()->GetActiveLinkManager()->GetState() == BleLinkManager::State::SCANNING)
+    // {
+    //     NS_LOG_ERROR("Reception ERROR: packet arrived with a too high BER. Here addr: "
+    //                  << GetBBManager()->GetAddress() << " My active channel index = "
+    //                  << (int)GetBBManager()->GetActiveLinkManager()->GetCurrentChannelIndex());
+    //     m_ackCheckedError(packet);
+    // }
 }
 
 } // namespace ns3

@@ -88,18 +88,16 @@ BlePhy::GetInstanceTypeId() const
 }
 
 BlePhy::BlePhy()
-    : m_bandWidth(BANDWIDTH)
+    : m_bandWidth(BANDWIDTH),
+      m_bitrate(1000000),
+      m_channelIndex(20),
+      m_receiver(false),
+      m_power(0.010) // BLE specifications: min output power: 0.01 mW, max 10 mW
 {
     NS_LOG_FUNCTION(this);
 
-    m_bitrate = 1000000;
-    m_channelIndex = 20;
-    m_receiver = false;
     m_random = CreateObject<UniformRandomVariable>();
     m_channelSelector = CreateObject<UniformRandomVariable>();
-    m_equivalentNoiseTemperature = 293;
-    m_power = 0.010;
-    // BLE specifications: min output power: 0.01 mW, max 10 mW
     m_errorModel = Create<BleErrorModel>();
     InitTxPowerSpectralDensity(m_channelIndex, m_power); // 0.001);
     m_receivingPower = Create<SpectrumValue>(m_txPsd->GetSpectrumModel());
@@ -260,27 +258,13 @@ BlePhy::SetReceptionStartCallback(Callback<void> callback)
     m_ReceptionStart = callback;
 }
 
-void
-BlePhy::SetReceptionErrorCallback(Callback<void> callback)
-{
-    NS_LOG_FUNCTION(this);
-    m_ReceptionError = callback;
-}
-
-void
-BlePhy::SetReceptionEndCallback(Callback<void, Ptr<Packet>, bool> callback)
-{
-    NS_LOG_FUNCTION(this);
-    m_ReceptionEnd = callback;
-}
-
 bool
 BlePhy::StartTx(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
-    if (this->GetState() == BlePhy::State::TX)
+    if (GetState() == BlePhy::State::TX)
     {
-        this->ChangeState(BlePhy::State::TX_BUSY);
+        ChangeState(BlePhy::State::TX_BUSY);
         Ptr<BleSpectrumSignalParameters> txParams = Create<BleSpectrumSignalParameters>();
         txParams->duration = Seconds((aip->GetSize() - 1) * 8 / m_bitrate);
         txParams->aip = aip;
@@ -385,8 +369,7 @@ BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
     }
     else
     {
-        NS_LOG_INFO("Cannot start "
-                    "receiving without being in receive state");
+        NS_LOG_INFO("Cannot start receiving without being in receive state.");
     }
 }
 
@@ -421,12 +404,12 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
     {
         // no packet error
         NotifyMonitorSniffRx(params->aip->GetProtocolDataUnit(), params->GetChannel());
-        m_ReceptionEnd(params->aip->GetProtocolDataUnit(), false);
+        ReceiveOk(params->aip->GetProtocolDataUnit());
     }
     else
     {
         // packet error
-        m_ReceptionEnd(params->aip->GetProtocolDataUnit(), true);
+        ReceiveError(params->aip->GetProtocolDataUnit());
     }
 }
 

@@ -182,22 +182,38 @@ class BlePhy : public SpectrumPhy
     void SetPower(double power);
     void SetBandwidth(uint32_t bandwidth);
 
+    /**
+     * Get the PHY state.
+     * 
+     * \return the current PHY state
+    */
     BlePhy::State GetState();
+    /**
+     * Change the PHY state.
+     * 
+     * \param state the PHY state that changes to
+    */
     void ChangeState(BlePhy::State state);
+    /**
+     * Return to the IDLE state and turn transceiver off.
+    */
+    bool SetIdle(); 
 
     /**
      * Startup transmitter and change state to TX for transmission.
      * 
      * \param aip the link layer air interface packet
+     * 
+     * \return true if the PHY state successfully changes to TX
     */
     bool PrepareTX(Ptr<BleAirInterfacePacket> aip); 
 
     /**
      * Startup receiver and change state to RX to look for preamble 
+     * 
+     * \return true if the PHY state successfully changes to RX
     */
     bool PrepareRX(); 
-
-    bool SetIdle(); // Return to the IDLE state and turn transceiver off
 
     /**
      *
@@ -329,7 +345,6 @@ class BlePhy : public SpectrumPhy
     // all transmissions that are happening at the moment
     EventId m_events[40];                         // current receiving events for sending
     double m_lastCheck;                           // last time check
-    double m_equivalentNoiseTemperature;          // noise temperature
     Ptr<SpectrumValue> m_receivingPower;          // all the power at the receiving antenna
     Ptr<BleErrorModel> m_errorModel;              // error model for this device
     Ptr<UniformRandomVariable> m_random;          // determines whether received package
@@ -338,8 +353,6 @@ class BlePhy : public SpectrumPhy
     // callbackfunctions
     Callback<void, Ptr<const Packet>> m_transmissionEnd;
     Callback<void> m_ReceptionStart;
-    Callback<void> m_ReceptionError;
-    Callback<void, Ptr<Packet>, bool> m_ReceptionEnd;
 
     BlePhy::State m_currentState;
 

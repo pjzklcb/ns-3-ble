@@ -218,7 +218,7 @@ BleHelper::Install(NodeContainer c)
 
         // phy->SetReceptionStartCallback(MakeCallback(&BleNetDevice::NotifyReceptionStart,
         // deviceI));
-        phy->SetReceptionEndCallback(MakeCallback(&BleLinkController::CheckReceivedAckPacket, blc));
+        // phy->SetReceptionEndCallback(MakeCallback(&BleLinkController::ReceiveOk, blc));
 
         blc->SetCheckedAckCallback(MakeCallback(&BleNetDevice::NotifyReceptionEndOk, deviceI));
         blc->SetCheckedAckErrorCallback(

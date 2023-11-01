@@ -146,17 +146,22 @@ class BleLinkController : public Object
      */
     void SetCheckedAckErrorCallback(Callback<void, Ptr<Packet>> callback);
     /**
-     * Handle the received packet.
-     *
-     * \param packet the received packet
-     * \param receptionError whether the packet is received correctly or not
-     */
-    void CheckReceivedAckPacket(Ptr<Packet> packet, bool receptionError);
-    void ReceiveError(Ptr<Packet> packet);
-    /**
      * Trace callback for receiving a packet.
      */
     void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
+
+    /**
+     * Handle the packet that is correctly received.
+     *
+     * \param packet the received packet
+     */
+    void ReceiveOk(Ptr<Packet> packet);
+    /**
+     * Handle the packet that is errorly received.
+     *
+     * \param packet the received packet
+     */
+    void ReceiveError(Ptr<Packet> packet);
 
   private:
     void DoDispose() override;
