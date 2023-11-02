@@ -151,17 +151,17 @@ class BleLinkController : public Object
     void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
     /**
-     * Handle the packet that is correctly received.
+     * Parse the Access address and check if a received packet is CRC correct
      *
-     * \param packet the received packet
+     * \param aip the received LL air interface packet
      */
-    void ReceiveOk(Ptr<Packet> packet);
+    void ReceiveOk(Ptr<BleAirInterfacePacket> aip);
     /**
      * Handle the packet that is errorly received.
      *
-     * \param packet the received packet
+     * \param aip the received LL air interface packet
      */
-    void ReceiveError(Ptr<Packet> packet);
+    void ReceiveError(Ptr<BleAirInterfacePacket> aip);
 
   private:
     void DoDispose() override;

@@ -273,10 +273,8 @@ BleLinkController::SendAirInterfacePacket(Ptr<BleLinkManager> lm)
     }
 }
 
-// Checks if a received packet is arrived correctly or
-// needs an acknowledgement and also sends this acknowledgement
 void
-BleLinkController::ReceiveOk(Ptr<Packet> packet)
+BleLinkController::ReceiveOk(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
     if (!GetBBManager()->GetActiveLinkManager())
@@ -285,10 +283,13 @@ BleLinkController::ReceiveOk(Ptr<Packet> packet)
         return;
     }
 
+    Ptr<Packet> packet = aip->GetProtocolDataUnit();
+    // Get Access address
     BleLLPacketHeader pHeader;
     packet->PeekHeader(pHeader);
     BleAccessAddress accessAddress = pHeader.GetAccessAddress();
 
+    // Check CRC is correct
     BleLinkLayerTrailer crc;
     packet->PeekTrailer(crc);
     Ptr<Packet> pdu = packet->Copy();
@@ -300,15 +301,15 @@ BleLinkController::ReceiveOk(Ptr<Packet> packet)
     }
 
     Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
-    if (!lm->GetAssociatedLink() && accessAddress == BleAccessAddress::GetBroadcast())
+    if (!lm->IsConnected() && accessAddress == BleAccessAddress::GetBroadcast())
     {
         NS_LOG_INFO("Received an advertising PDU.");
-        lm->ReceivePdu(pdu);
+        lm->ReceiveAdvPdu(aip->GetBlePhyChannelPdu());
     }
     else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
     {
         NS_LOG_INFO("Received a data PDU.");
-        m_ackChecked(pdu);
+        lm->ReceiveDataPdu(aip->GetBlePhyChannelPdu());
     }
     else
     {
@@ -349,7 +350,7 @@ BleLinkController::ReceiveOk(Ptr<Packet> packet)
     //     {
     //         if (!(lm->GetState() == BleLinkManager::State::SCANNING))
     //         {
-    //             Simulator::Schedule(MicroSeconds(T_IFS), &BleLinkManager::SendNextPacket, lm);
+    //             Simulator::Schedule(T_IFS, &BleLinkManager::SendNextPacket, lm);
     //         }
     //     }
     //     else
@@ -362,7 +363,7 @@ BleLinkController::ReceiveOk(Ptr<Packet> packet)
 }
 
 void
-BleLinkController::ReceiveError(Ptr<Packet> packet)
+BleLinkController::ReceiveError(Ptr<BleAirInterfacePacket> aip)
 {
     NS_LOG_FUNCTION(this);
     if (!GetBBManager()->GetActiveLinkManager())

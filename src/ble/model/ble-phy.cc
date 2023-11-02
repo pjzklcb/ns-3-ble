@@ -88,11 +88,11 @@ BlePhy::GetInstanceTypeId() const
 }
 
 BlePhy::BlePhy()
-    : m_bandWidth(BANDWIDTH),
+    : m_receiver(false),
+      m_bandWidth(BANDWIDTH),
       m_bitrate(1000000),
-      m_channelIndex(20),
-      m_receiver(false),
-      m_power(0.010) // BLE specifications: min output power: 0.01 mW, max 10 mW
+      m_power(0.010), // BLE specifications: min output power: 0.01 mW, max 10 mW
+      m_channelIndex(20)
 {
     NS_LOG_FUNCTION(this);
 
@@ -137,6 +137,14 @@ BlePhy::GetBBManager() const
     NS_LOG_FUNCTION(this);
     Ptr<BleNetDevice> nd = DynamicCast<BleNetDevice>(GetDevice());
     return nd->GetBBManager();
+}
+
+Ptr<BleLinkController>
+BlePhy::GetLinkController() const
+{
+    NS_LOG_FUNCTION(this);
+    Ptr<BleNetDevice> nd = DynamicCast<BleNetDevice>(GetDevice());
+    return nd->GetLinkController();
 }
 
 void
@@ -400,16 +408,16 @@ BlePhy::EndRx(Ptr<BleSpectrumSignalParameters> params)
     ChangeState(BlePhy::State::IDLE);
     // decide packet error or not
     // if(m_random->GetValue()>=per)
+    NotifyMonitorSniffRx(params->aip->GetProtocolDataUnit(), params->GetChannel());
     if (params->GetBer() < 1)
     {
         // no packet error
-        NotifyMonitorSniffRx(params->aip->GetProtocolDataUnit(), params->GetChannel());
-        ReceiveOk(params->aip->GetProtocolDataUnit());
+        GetLinkController()->ReceiveOk(params->aip);
     }
     else
     {
         // packet error
-        ReceiveError(params->aip->GetProtocolDataUnit());
+        GetLinkController()->ReceiveError(params->aip);
     }
 }
 
@@ -470,8 +478,7 @@ void
 BlePhy::SetChannelIndex(uint8_t channelIndex)
 {
     m_channelIndex = channelIndex;
-    Ptr<BleNetDevice> device = DynamicCast<BleNetDevice>(m_netDevice);
-    SetChannel(device->GetLinkController()->GetChannelBasedOnChannelIndex(channelIndex));
+    SetChannel(GetLinkController()->GetChannelBasedOnChannelIndex(channelIndex));
 }
 
 uint8_t

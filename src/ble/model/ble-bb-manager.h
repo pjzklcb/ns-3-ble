@@ -209,6 +209,13 @@ class BleBBManager : public Object
      * \param type the type of the advertising PDU
      */
     void HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type);
+    /**
+     * Parse the received data PDU.
+     * 
+     * \param payload the payload of the data PDU
+     * \param llid the LLID of the data PDU
+    */
+    void HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduLlid llid);
 
     /**
      * Assign a fixed random variable stream number to the random variables

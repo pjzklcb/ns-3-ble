@@ -125,7 +125,10 @@ class BleLinkManager : public Object
      * \param txWindowOffset transmit window offset
      * \param txWindowSize transmit window size
      */
-    void SetupLink(BleAccessAddress accessAddress, Time connInterval, Time txWindowOffset, Time txWindowSize);
+    void SetupLink(BleAccessAddress accessAddress,
+                   Time connInterval,
+                   Time txWindowOffset,
+                   Time txWindowSize);
 
     /**
      * Setup a link manager after the state transferred.
@@ -241,15 +244,21 @@ class BleLinkManager : public Object
     void HandleTxDone();
 
     /**
-     * Receive a physical channel PDU from the link controller.
+     * Parse the LL header of an advertising PDU forwardup from the link controller.
      *
      * \param pdu the PDU with LL header and payload
      */
-    void ReceivePdu(Ptr<Packet> pdu);
+    void ReceiveAdvPdu(Ptr<const BlePhyChannelPdu> pdu);
+    /**
+     * Parse the LL header of a data PDU forwardup from the link controller.
+     *
+     * \param pdu the PDU with LL header and payload
+     */
+    void ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu);
 
     /**
      * Start a connection event.
-    */
+     */
     void StartConnEvent();
 
     /**
@@ -260,12 +269,6 @@ class BleLinkManager : public Object
      * \return the MD bit of the received PDU
      */
     bool GetPeerHasMoreData() const;
-
-    /**
-     * \param keepAliveActive if true: SLAVE will answer so the connection is not lost event if
-     * there is no data to send.
-     */
-    void SetKeepAliveActive(bool keepAliveActive);
 
     /**
      * \return true if the device needs to send at least one packet in this TxWindow, even though it
@@ -283,13 +286,15 @@ class BleLinkManager : public Object
     bool GetMyLastMD() const;
 
     /**
+     * \param nesn the NESN bit of the received PDU
      * \return true if TX new data
      */
-    bool ManageSeqNumTx();
+    bool ManageSeqNumTx(bool nesn);
     /**
+     * \param sn the SN bit of the received PDU
      * \return true if RX new data
      */
-    bool ManageSeqNumRx();
+    bool ManageSeqNumRx(bool sn);
 
     /**
      * \param sn the SN bit in the PDU to be transmitted
@@ -394,7 +399,7 @@ class BleLinkManager : public Object
     /**
      * Transmit the next PDU.
      */
-    void SendNextPdu();
+    void SendDataPdu();
 
     Ptr<DropTailQueue<QueueItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;         //!< associated baseband manager
@@ -422,26 +427,26 @@ class BleLinkManager : public Object
                               //!< establishment.
                               //!< This value is set to false by SetLastTimeConnectionEstablished(),
                               //!< and set to true by SetLastTxWindowTime()
-    EventId m_txWindowStart;     //!< next TxWindow
-    EventId m_txWindowEnd;         //!< end of current TxWindow
+    EventId m_txWindowStart;  //!< next TxWindow
+    EventId m_txWindowEnd;    //!< end of current TxWindow
     Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
     Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
     Ptr<BlePhyChannelPdu> m_currentPdu;   //!< the PDU to be transmitted next
     bool m_currentIsDummy;                //!< true if there is no data in the current PDU
-
-    /// Local flow control parameters
-    bool m_nextExpectedSeqNum; //!< next expected sequence number in local
-    bool m_seqNum;             //!< sequence number in local
-    bool m_peerHasMoreData;    //!< MD bit of the received PDU
-    bool m_onePacketSend;      //!< true if there was one packet send inside this TxWindow
-    bool m_keepAliveActive;    //!<
-    bool m_lastMD;             //!< MD bit of the PDU transmitted last time
 
     uint8_t m_lastUnmappedChannelIndex;  //!< unmapped channel index for previous connection event
     uint8_t m_unmappedChannelIndex;      //!< unmapped channel index for current connection event
     uint8_t m_hopIncrement;              //!< hop increment
     uint8_t m_dataChannelIndex;          //!< data channel index for the connection event
     std::vector<uint8_t> m_usedChannels; //!< used channels in the channel map
+
+    /// Local flow control parameters
+    bool m_txNewData;     //!< true if the next TX will send new data
+    bool m_nExSqNo;       //!< next expected sequence number in local
+    bool m_tSqNo;         //!< sequence number in local
+    bool m_peerMD;        //!< MD bit of the received PDU
+    bool m_onePacketSend; //!< true if there was one packet send inside this TxWindow
+    bool m_lastMD;        //!< MD bit of the PDU transmitted last time
 };
 
 } // namespace ns3

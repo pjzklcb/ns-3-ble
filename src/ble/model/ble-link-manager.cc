@@ -74,13 +74,13 @@ BleLinkManager::BleLinkManager()
       m_expectedRole(STANDBY_ROLE),
       m_advChMap({37, 38, 39}),
       m_firstTxWindowDone(false),
-      m_nextExpectedSeqNum(0),
-      m_seqNum(0),
-      m_peerHasMoreData(0),
-      m_onePacketSend(false),
-      m_keepAliveActive(true),
       m_lastUnmappedChannelIndex(0),
-      m_hopIncrement(1)
+      m_hopIncrement(1),
+      m_txNewData(true),
+      m_nExSqNo(0),
+      m_tSqNo(0),
+      m_peerMD(0),
+      m_onePacketSend(false)
 {
     NS_LOG_FUNCTION(this);
 
@@ -289,13 +289,13 @@ void
 BleLinkManager::SetPeerHasMoreData(bool md)
 {
     NS_LOG_FUNCTION(this << md);
-    m_peerHasMoreData = md;
+    m_peerMD = md;
 }
 
 bool
 BleLinkManager::GetPeerHasMoreData() const
 {
-    return m_peerHasMoreData;
+    return m_peerMD;
 }
 
 Ptr<DropTailQueue<QueueItem>>
@@ -333,23 +333,17 @@ BleLinkManager::SetCurrentPdu(Ptr<BlePhyChannelPdu> pdu)
 }
 
 void
-BleLinkManager::SetKeepAliveActive(bool keepAliveActive)
-{
-    m_keepAliveActive = keepAliveActive;
-}
-
-void
 BleLinkManager::SetNESN(bool nesn)
 {
     NS_LOG_FUNCTION(this << nesn);
-    m_nextExpectedSeqNum = nesn;
+    m_nExSqNo = nesn;
 }
 
 void
 BleLinkManager::SetSN(bool sn)
 {
     NS_LOG_FUNCTION(this << sn);
-    m_seqNum = sn;
+    m_tSqNo = sn;
 }
 
 void
@@ -636,7 +630,7 @@ void
 BleLinkManager::StartConnEvent()
 {
     NS_LOG_FUNCTION(this);
-    Simulator::Schedule(MicroSeconds(T_IFS),
+    Simulator::Schedule(T_IFS,
                         &BleLinkManager::SendAdvPdu,
                         this,
                         BleLinkLayerHeader::CONNECT_IND);
@@ -652,7 +646,7 @@ BleLinkManager::HandleTxDone()
     if (m_state == ADVERTISING)
     {
         // Listen for the possible CONNECT_IND
-        Simulator::Schedule(MicroSeconds(T_IFS),
+        Simulator::Schedule(T_IFS,
                             &BleLinkController::PrepareForReception,
                             m_bbManager->GetLinkController(),
                             this);
@@ -660,14 +654,14 @@ BleLinkManager::HandleTxDone()
         Time advSubInterval = MicroSeconds(400);
         if (m_advChMap.size())
         {
-            m_advSubEvent = Simulator::Schedule(MicroSeconds(T_IFS) + advSubInterval,
+            m_advSubEvent = Simulator::Schedule(T_IFS + advSubInterval,
                                                 &BleLinkManager::StartAdvSubEvent,
                                                 this);
         }
         else
         {
             // End the advertising event once ADV_IND is sent on each primary advertising channel
-            m_advEnd = Simulator::Schedule(MicroSeconds(T_IFS) + advSubInterval,
+            m_advEnd = Simulator::Schedule(T_IFS + advSubInterval,
                                            &BleLinkManager::EndAdvEvent,
                                            this);
         }
@@ -682,7 +676,7 @@ BleLinkManager::HandleTxDone()
         Time currentTime = Simulator::Now();
         if (IsInsideLastTxWindow(currentTime) && GetPeerHasMoreData())
         {
-            Simulator::Schedule(MicroSeconds(T_IFS),
+            Simulator::Schedule(T_IFS,
                                 &BleLinkController::PrepareForReception,
                                 m_bbManager->GetLinkController(),
                                 this);
@@ -695,80 +689,101 @@ BleLinkManager::HandleTxDone()
 }
 
 void
-BleLinkManager::ReceivePdu(Ptr<Packet> pdu)
+BleLinkManager::ReceiveAdvPdu(Ptr<const BlePhyChannelPdu> pdu)
 {
     NS_LOG_FUNCTION(this << pdu);
+    NS_ASSERT(!IsConnected());
 
-    if (IsConnected())
+    // Receive Advertising PDU
+    Ptr<Packet> packet = pdu->GetProtocolDataUnit();
+    // Parse the LL header
+    BleLinkLayerHeader llHeader = BleLinkLayerHeader(ADVERTISING_PDU);
+    packet->PeekHeader(llHeader);
+    Ptr<Packet> payload = packet->Copy();
+    payload->RemoveHeader(llHeader);
+
+    switch (llHeader.GetPduType())
     {
-        // Receive Data PDU
-        BleLinkLayerHeader llHeader = BleLinkLayerHeader(DATA_PDU);
-        pdu->PeekHeader(llHeader);
-        Ptr<Packet> payload = pdu->Copy();
-        payload->RemoveHeader(llHeader);
-
-        switch (llHeader.GetLLID())
+    case BleLinkLayerHeader::ADV_IND:
+        if (m_state == SCANNING || m_state == INITIATING)
         {
-        case BleLinkLayerHeader::LL_DATA_PDU_START:
-            /* code */
-            break;
-        case BleLinkLayerHeader::LL_DATA_PDU_CONTINUE:
-            /* code */
-            break;
-        case BleLinkLayerHeader::LL_CONTROL_PDU:
-            /* code */
-            break;
-        default:
-            break;
+            // Cancel all the scan windows
+            m_scanEnd.Cancel();
+            m_scanStart.Cancel();
+            // Parse the ADV_IND
+            m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::ADV_IND);
         }
-    }
-    else
-    {
-        // Receive Advertising PDU
-        BleLinkLayerHeader llHeader = BleLinkLayerHeader(ADVERTISING_PDU);
-        pdu->PeekHeader(llHeader);
-        Ptr<Packet> payload = pdu->Copy();
-        payload->RemoveHeader(llHeader);
-
-        switch (llHeader.GetPduType())
+        break;
+    case BleLinkLayerHeader::CONNECT_IND:
+        if (m_state == ADVERTISING)
         {
-        case BleLinkLayerHeader::ADV_IND:
-            if (m_state == SCANNING || m_state == INITIATING)
+            // Cancel all the advertising events
+            m_advStart.Cancel();
+            m_advSubEvent.Cancel();
+            m_advEnd.Cancel();
+            // Parse the CONNECT_IND
+            m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::CONNECT_IND);
+        }
+        break;
+    default:
+        break;
+    };
+}
+
+void
+BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
+{
+    NS_LOG_FUNCTION(this << pdu);
+    NS_ASSERT(IsConnected());
+
+    // Receive Data PDU
+    Ptr<Packet> packet = pdu->GetProtocolDataUnit();
+    // Parse the LL header
+    BleLinkLayerHeader llHeader = BleLinkLayerHeader(DATA_PDU);
+    packet->PeekHeader(llHeader);
+    Ptr<Packet> payload = packet->Copy();
+    payload->RemoveHeader(llHeader);
+
+    switch (llHeader.GetLLID())
+    {
+    case BleLinkLayerHeader::LL_DATA_PDU_START:
+        m_txNewData = ManageSeqNumTx(llHeader.GetNESN());
+        m_peerMD = llHeader.GetMD();
+        // Check if received new data
+        if (ManageSeqNumRx(llHeader.GetSN()))
+        {
+            if (llHeader.GetLength())
             {
-                // Cancel all the scan windows
-                m_scanEnd.Cancel();
-                m_scanStart.Cancel();
-                // Parse the ADV_IND
-                m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::ADV_IND);
+                NS_LOG_INFO("Received a packet with length = " << llHeader.GetLength());
+                m_bbManager->HandleDataPdu(payload, BleLinkLayerHeader::LL_DATA_PDU_START);
             }
-            break;
-        case BleLinkLayerHeader::CONNECT_IND:
-            if (m_state == ADVERTISING)
+            else
             {
-                // Cancel all the advertising events
-                m_advStart.Cancel();
-                m_advSubEvent.Cancel();
-                m_advEnd.Cancel();
-                // Parse the CONNECT_IND
-                m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::CONNECT_IND);
+                NS_LOG_INFO("Received a dummy packet.");
             }
-            break;
-        default:
-            break;
-        };
+        }
+        break;
+    case BleLinkLayerHeader::LL_DATA_PDU_CONTINUE:
+        /* code */
+        break;
+    case BleLinkLayerHeader::LL_CONTROL_PDU:
+        /* code */
+        break;
+    default:
+        break;
+    }
+    if (m_state == SLAVE)
+    {
+        Simulator::Schedule(T_IFS, &BleLinkManager::SendDataPdu, this);
     }
 }
 
 bool
 BleLinkManager::NeedToSendAtLeastOne()
 {
-    if (m_expectedRole == LL_CENTRAL_ROLE)
+    if (IsConnected())
     {
         return !m_onePacketSend;
-    }
-    else if (m_expectedRole == LL_PERIPHERAL_ROLE)
-    {
-        return (!m_onePacketSend) && m_keepAliveActive;
     }
     else
     {
@@ -813,13 +828,13 @@ BleLinkManager::PrepareNextTxWindow()
 }
 
 bool
-BleLinkManager::ManageSeqNumTx()
+BleLinkManager::ManageSeqNumTx(bool nesn)
 {
-    NS_LOG_FUNCTION(this << m_seqNum << m_nextExpectedSeqNum);
-    if (m_seqNum != m_nextExpectedSeqNum)
+    NS_LOG_FUNCTION(this << m_tSqNo << nesn);
+    if (m_tSqNo != nesn)
     {
         NS_LOG_INFO("previous ack, sending new data");
-        m_seqNum = !m_seqNum;
+        m_tSqNo = !m_tSqNo;
         return true;
     }
     else
@@ -830,10 +845,10 @@ BleLinkManager::ManageSeqNumTx()
 }
 
 bool
-BleLinkManager::ManageSeqNumRx()
+BleLinkManager::ManageSeqNumRx(bool sn)
 {
-    NS_LOG_FUNCTION(this << m_seqNum << m_nextExpectedSeqNum);
-    if (m_seqNum != m_nextExpectedSeqNum)
+    NS_LOG_FUNCTION(this << sn << m_nExSqNo);
+    if (sn != m_nExSqNo)
     {
         NS_LOG_INFO("Received old data, ignoring");
         return false;
@@ -841,13 +856,13 @@ BleLinkManager::ManageSeqNumRx()
     else
     {
         NS_LOG_INFO("Receiving new data");
-        m_nextExpectedSeqNum = !m_nextExpectedSeqNum;
+        m_nExSqNo = !m_nExSqNo;
         return true;
     }
 }
 
 void
-BleLinkManager::SendNextPdu()
+BleLinkManager::SendDataPdu()
 {
     NS_LOG_FUNCTION(this);
 
@@ -860,13 +875,12 @@ BleLinkManager::SendNextPdu()
         return;
     }
 
-    bool readyForNewData = ManageSeqNumTx();
-    if (GetCurrentPdu() && !readyForNewData)
+    if (GetCurrentPdu() && !m_txNewData)
     {
         // Previous packet is not dummy and last TX failed, do resend
         NS_LOG_INFO("Retransmitting previous packet.");
     }
-    else 
+    else
     {
         if (!m_queue->IsEmpty())
         {
@@ -877,8 +891,8 @@ BleLinkManager::SendNextPdu()
             BleLinkLayerHeader header;
             header = BleLinkLayerHeader(DATA_PDU);
             header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
-            header.SetNESN(m_nextExpectedSeqNum);
-            header.SetSN(m_seqNum);
+            header.SetNESN(m_nExSqNo);
+            header.SetSN(m_tSqNo);
             // More data to send
             header.SetMD(!m_queue->IsEmpty());
             SetMyLastMD(!m_queue->IsEmpty());
@@ -888,24 +902,17 @@ BleLinkManager::SendNextPdu()
         }
         else
         {
-            // Queue was empty, send dummy packet
             if (NeedToSendAtLeastOne() || GetPeerHasMoreData())
-            // Peer has more data, so I should answer to him as long as he has data, OR
-            // I need to send at least one packet in a TX window because
-            //   - I am a master
-            //   - Keep alive is set to active
-            //   - If I don't answer, connection can be considered lost
-            //   - I need to ack received packet
             {
-                NS_LOG_INFO("Dummy / Keep alive packet");
+                NS_LOG_INFO("Queue is empty, send dummy packet");
                 BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
                 Ptr<Packet> dummy = Create<Packet>();
                 header.SetLength(0);
                 header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
                 header.SetMD(0);
                 SetMyLastMD(0);
-                header.SetNESN(m_nextExpectedSeqNum);
-                header.SetSN(m_seqNum);
+                header.SetNESN(m_nExSqNo);
+                header.SetSN(m_tSqNo);
                 SetCurrentPdu(Create<BlePhyChannelPdu>(dummy, header));
                 m_onePacketSend = true;
             }
@@ -946,9 +953,6 @@ BleLinkManager::StartTxWindow()
         // This can be false only if the active link manager is transmitting outside TX Window
         NS_ASSERT(m_bbManager->GetActiveLinkManager()->IsInsideLastTxWindow(Simulator::Now()));
 
-        // Callback management
-        m_bbManager->GetNetDevice()->NotifyTxWindowSkipped();
-
         return;
     }
 
@@ -966,7 +970,7 @@ BleLinkManager::StartTxWindow()
     if (m_state == MASTER)
     {
         // Send a data PDU if queue is not empty; otherwise, a dummy packet
-        SendNextPdu();
+        SendDataPdu();
     }
     else if (m_state == SLAVE)
     {
@@ -986,8 +990,8 @@ BleLinkManager::EndTxWindow()
 {
     NS_LOG_FUNCTION(this);
 
-    NS_LOG_INFO(this << "End of a TX Window, my Role = " << m_expectedRole << ", my link = "
-                     << m_associatedLink);
+    NS_LOG_INFO(this << "End of a TX Window, my Role = " << m_expectedRole
+                     << ", my link = " << m_associatedLink);
 
     NS_LOG_INFO("End of the current TX Window.");
     // Set PHY in standby mode after current TX / RX event is done,
@@ -1013,8 +1017,8 @@ BleLinkManager::EndTxWindow()
         }
         else
         {
-            NS_LOG_WARN("End of TX Window, but still busy, PHY state = "
-                        << m_bbManager->GetPhyState());
+            NS_LOG_WARN(
+                "End of TX Window, but still busy, PHY state = " << m_bbManager->GetPhyState());
         }
     }
 }

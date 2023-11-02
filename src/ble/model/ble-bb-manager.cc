@@ -565,4 +565,12 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
     }
 }
 
+void
+BleBBManager::HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduLlid llid)
+{
+    NS_LOG_FUNCTION(this << llid);
+
+    // Ptr<BleLinkManager> lm = GetActiveLinkManager();
+}
+
 } // namespace ns3

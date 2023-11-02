@@ -22,6 +22,7 @@
 
 #include "ble-air-interface-packet.h"
 #include "ble-error-model.h"
+#include "ble-link-controller.h"
 #include "ble-spectrum-signal-parameters.h"
 #include "constants.h"
 
@@ -37,9 +38,9 @@ namespace ns3
 
 const int NB_BANDS = 40;
 const double BANDWIDTH = 2e6;
-const double TX_PREP_TIME = 50;
+const double TX_PREP_TIME = 5;
 // time needed to start up transmitter in microseconds
-const double RX_PREP_TIME = 50;
+const double RX_PREP_TIME = 5;
 // time needed to start up receiver in microseconds
 
 class SpectrumChannel;
@@ -110,6 +111,12 @@ class BlePhy : public SpectrumPhy
      */
     Ptr<BleBBManager> GetBBManager() const;
     /**
+     * Get the associated link controller
+     *
+     * \return the associated link controller
+     */
+    Ptr<BleLinkController> GetLinkController() const;
+    /**
      * Get the associated MobilityModel
      *
      * \return the associated MobilityModel
@@ -148,15 +155,15 @@ class BlePhy : public SpectrumPhy
 
     /**
      * Indicate the transmit starts.
-     * 
+     *
      * \param aip the air interface packet to be transmitted
      */
     bool StartTx(Ptr<BleAirInterfacePacket> aip);
     /**
      * Indicate the transmission is done.
-     * 
+     *
      * \param params the transmit spectrum signal parameters
-    */
+     */
     void EndTx(Ptr<BleSpectrumSignalParameters> params);
     /**
      * Notify the SpectrumPhy instance of an incoming signal
@@ -171,7 +178,7 @@ class BlePhy : public SpectrumPhy
      */
     void EndRx(Ptr<BleSpectrumSignalParameters> params);
     void EndNoise(Ptr<SpectrumValue> sv);
-    
+
     /**
      *
      */
@@ -184,36 +191,36 @@ class BlePhy : public SpectrumPhy
 
     /**
      * Get the PHY state.
-     * 
+     *
      * \return the current PHY state
-    */
+     */
     BlePhy::State GetState();
     /**
      * Change the PHY state.
-     * 
+     *
      * \param state the PHY state that changes to
-    */
+     */
     void ChangeState(BlePhy::State state);
     /**
      * Return to the IDLE state and turn transceiver off.
-    */
-    bool SetIdle(); 
+     */
+    bool SetIdle();
 
     /**
      * Startup transmitter and change state to TX for transmission.
-     * 
+     *
      * \param aip the link layer air interface packet
-     * 
+     *
      * \return true if the PHY state successfully changes to TX
-    */
-    bool PrepareTX(Ptr<BleAirInterfacePacket> aip); 
+     */
+    bool PrepareTX(Ptr<BleAirInterfacePacket> aip);
 
     /**
-     * Startup receiver and change state to RX to look for preamble 
-     * 
+     * Startup receiver and change state to RX to look for preamble
+     *
      * \return true if the PHY state successfully changes to RX
-    */
-    bool PrepareRX(); 
+     */
+    bool PrepareRX();
 
     /**
      *
