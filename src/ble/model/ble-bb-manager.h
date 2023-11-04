@@ -84,7 +84,7 @@ class BleBBManager : public Object
     ~BleBBManager();
 
     static TypeId GetTypeId();
-    
+
     /**
      * \param netDevice the Net Device to use.
      */
@@ -133,6 +133,22 @@ class BleBBManager : public Object
      * \param advAddr the MAC address of the advertiser
      */
     void SetupConnection(Mac48Address advAddr);
+    /**
+     * Advertiser received CONNECT_IND and creates a link.
+     *
+     * \param accessAddress Access address of the link
+     * \param connInterval connection interval
+     * \param txWindowOffset transmit window offset
+     * \param txWindowSize transmit window size
+     * \param chMap used channel map
+     * \param hop hop increment
+     */
+    void SetupConnection(BleAccessAddress accessAddress,
+                         Time connInterval,
+                         Time txWindowOffset,
+                         Time txWindowSize,
+                         std::vector<uint8_t> chMap,
+                         uint8_t hop);
 
     /**
      * Check if a specific link exists
@@ -211,10 +227,10 @@ class BleBBManager : public Object
     void HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduType type);
     /**
      * Parse the received data PDU.
-     * 
+     *
      * \param payload the payload of the data PDU
      * \param llid the LLID of the data PDU
-    */
+     */
     void HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduLlid llid);
 
     /**

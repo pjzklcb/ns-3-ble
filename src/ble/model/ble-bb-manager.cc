@@ -287,61 +287,6 @@ BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
     }
 }
 
-void
-BleBBManager::SetupConnection(Mac48Address advAddr)
-{
-    NS_LOG_FUNCTION(this);
-
-    // Connection parameters
-    Time txWindowSize = MicroSeconds(2500);   // 4*1250 in Microseconds
-    Time txWindowOffset = MicroSeconds(5000); // 1*1250 in Microseconds
-    Time connInterval = MicroSeconds(125000); // 10*1250 in Microseconds
-    Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
-    uint8_t mapSize = 15;
-    std::vector<uint8_t> chMap;
-    for (uint8_t i = 0; i < mapSize; i++)
-    {
-        chMap.push_back(randT->GetInteger(0, 36));
-    }
-    uint8_t hop = CreateObject<UniformRandomVariable>()->GetInteger(5, 16);
-
-    // Assign Access address to the link
-    BleAccessAddress accessAddress = AssignAccessAddress(advAddr);
-
-    // Generate CONNECT_IND and enqueue it
-    uint8_t winSize = txWindowSize.GetMicroSeconds() / 1250;
-    uint16_t winOffset = txWindowOffset.GetMicroSeconds() / 1250;
-    uint16_t interval = connInterval.GetMicroSeconds() / 1250;
-    uint64_t chM = 0;
-    for (size_t i = 0; i < chMap.size(); i++)
-    {
-        chM |= 1ULL << chMap[i];
-    }
-    ConnectIndHeader connectInd;
-    connectInd.SetInitA(m_address);
-    connectInd.SetAdvA(m_scanLinkManager->GetPeerAddress());
-    connectInd.SetAccessAddress(accessAddress);
-    connectInd.SetWinSize(winSize);
-    connectInd.SetWinOffset(winOffset);
-    connectInd.SetInterval(interval);
-    connectInd.SetChM(chM);
-    connectInd.SetHop(hop);
-    Ptr<Packet> payload = Create<Packet>();
-    payload->AddHeader(connectInd);
-    m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
-
-    // Send CONNECT_IND
-    m_scanLinkManager->StartConnEvent();
-
-    m_scanLinkManager->SetUsedChannels(chMap);
-    m_scanLinkManager->SetHopIncrement(hop);
-
-    // Create an associated link
-    m_scanLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
-
-    AddLinkManager(m_scanLinkManager);
-}
-
 bool
 BleBBManager::LinkManagerExists(Ptr<BleLinkManager> linkManager) const
 {
@@ -478,10 +423,96 @@ BleBBManager::SetupScanEvent()
 {
     NS_LOG_FUNCTION(this);
 
-    // Creating and setup scanning LinkManager
+    // Create and setup scanning LinkManager
     m_scanLinkManager = CreateObject<BleLinkManager>(); // last scan link manager will dispose
     m_scanLinkManager->SetBBManager(this);
     m_scanLinkManager->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
+}
+
+void
+BleBBManager::SetupConnection(Mac48Address advAddr)
+{
+    NS_LOG_FUNCTION(this << advAddr);
+
+    // Connection parameters
+    Time txWindowSize = MicroSeconds(2500);   // 4*1250 in Microseconds
+    Time txWindowOffset = MicroSeconds(5000); // 1*1250 in Microseconds
+    Time connInterval = MicroSeconds(125000); // 10*1250 in Microseconds
+
+    // Randomly generate the channel map
+    Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
+    uint8_t mapSize = 15;
+    std::vector<uint8_t> chMap;
+    for (uint8_t i = 0; i < mapSize; i++)
+    {
+        chMap.push_back(randT->GetInteger(0, 36));
+    }
+    // Remove duplicates and order the vector
+    std::sort(chMap.begin(), chMap.end());
+    chMap.erase(std::unique(chMap.begin(), chMap.end()), chMap.end());
+
+    uint8_t hop = CreateObject<UniformRandomVariable>()->GetInteger(5, 16);
+
+    // Assign Access address to the link
+    BleAccessAddress accessAddress = AssignAccessAddress(advAddr);
+
+    // Generate CONNECT_IND and enqueue it
+    uint8_t winSize = txWindowSize.GetMicroSeconds() / 1250;
+    uint16_t winOffset = txWindowOffset.GetMicroSeconds() / 1250;
+    uint16_t interval = connInterval.GetMicroSeconds() / 1250;
+    uint64_t chM = 0;
+    for (size_t i = 0; i < chMap.size(); i++)
+    {
+        chM |= 1ULL << chMap[i];
+    }
+    ConnectIndHeader connectInd;
+    connectInd.SetInitA(m_address);
+    connectInd.SetAdvA(m_scanLinkManager->GetPeerAddress());
+    connectInd.SetAccessAddress(accessAddress);
+    connectInd.SetWinSize(winSize);
+    connectInd.SetWinOffset(winOffset);
+    connectInd.SetInterval(interval);
+    connectInd.SetChM(chM);
+    connectInd.SetHop(hop);
+    Ptr<Packet> payload = Create<Packet>();
+    payload->AddHeader(connectInd);
+    m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
+
+    // Send CONNECT_IND
+    Simulator::Schedule(T_IFS,
+                        &BleLinkManager::SendAdvPdu,
+                        m_scanLinkManager,
+                        BleLinkLayerHeader::CONNECT_IND);
+
+    m_scanLinkManager->SetUsedChannels(chMap);
+    m_scanLinkManager->SetHopIncrement(hop);
+
+    // Create an associated link
+    m_scanLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
+
+    AddLinkManager(m_scanLinkManager);
+}
+
+void
+BleBBManager::SetupConnection(BleAccessAddress accessAddress,
+                              Time connInterval,
+                              Time txWindowOffset,
+                              Time txWindowSize,
+                              std::vector<uint8_t> chMap,
+                              uint8_t hop)
+{
+    NS_LOG_FUNCTION(this << accessAddress);
+
+    m_advLinkManager->SetUsedChannels(chMap);
+    m_advLinkManager->SetHopIncrement(hop);
+
+    // Create an associated link
+    m_advLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
+    AddLinkManager(m_advLinkManager);
+
+    // 1. Switch to CONNECTION STATE
+    // 2. Prepare the TX Window as Peripheral
+    m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
 }
 
 void
@@ -547,16 +578,7 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
         }
         uint8_t hop = connectInd.GetHop();
 
-        m_advLinkManager->SetUsedChannels(chMap);
-        m_advLinkManager->SetHopIncrement(hop);
-
-        // Create an associated link
-        m_advLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
-        AddLinkManager(m_advLinkManager);
-
-        // 1. Switch to CONNECTION STATE
-        // 2. Prepare the TX Window as Peripheral
-        m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
+        SetupConnection(accessAddress, connInterval, txWindowOffset, txWindowSize, chMap, hop);
 
         break;
     }

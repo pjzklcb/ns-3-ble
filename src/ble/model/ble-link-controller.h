@@ -21,8 +21,8 @@
 #ifndef BLE_LINK_CONTROLLER_H
 #define BLE_LINK_CONTROLLER_H
 
-#include "ble-phy-channel-pdu.h"
 #include "ble-air-interface-packet.h"
+#include "ble-phy-channel-pdu.h"
 
 #include <ns3/callback.h>
 #include <ns3/constants.h>
@@ -151,6 +151,12 @@ class BleLinkController : public Object
     void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
     /**
+     * Parse the Access address of a received packet.
+     * 
+     * \param accessAddress the Access address of the received LL air interface packet
+    */
+    bool StartReceivePreamble(BleAccessAddress accessAddress);
+    /**
      * Parse the Access address and check if a received packet is CRC correct
      *
      * \param aip the received LL air interface packet
@@ -175,7 +181,8 @@ class BleLinkController : public Object
      */
     bool StartTransmission(Ptr<BleAirInterfacePacket> aip, bool ackPacket);
 
-    Ptr<BleNetDevice> m_netDevice;      // Associated net device
+    Ptr<BleNetDevice> m_netDevice;      //!< associated net device
+    Ptr<BlePhy> m_phy;                  //!< associated BLE PHY
     Ptr<BlePhyChannelPdu> m_currentPkt; //!< packet that is currently being transmitted
     uint8_t m_retransmissionCount;      //!< number of retransmissions of current packet
     Time m_startTimePacket; //!< time that device tried to send a packet for the first time

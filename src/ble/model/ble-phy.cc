@@ -68,6 +68,11 @@ BlePhy::GetTypeId()
                           PointerValue(),
                           MakePointerAccessor(&BlePhy::SetDevice, &BlePhy::GetDevice),
                           MakePointerChecker<BleNetDevice>())
+            // .AddTraceSource("PhyRxBegin",
+            //                 "Trace source indicating a packet has begun being received from the "
+            //                 "channel medium by the device",
+            //                 MakeTraceSourceAccessor(&BlePhy::m_phyRxBeginTrace),
+            //                 "ns3::BlePhy::PhyRxBeginTracedCallback")
             .AddTraceSource("MonitorSnifferTx",
                             "Trace source simulating a BLE device in monitor mode "
                             "sniffing all transmitted frames",
@@ -307,77 +312,95 @@ void
 BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
 {
     NS_LOG_FUNCTION(this);
-    if (GetState() == BlePhy::State::RX_BUSY) // m_receiver)
+    if (GetState() != BlePhy::State::RX_BUSY) // m_receiver
     {
-        NS_LOG_INFO("Receiving starts now");
-        // update BER
-        UpdateBer();
-        // do something with params
-        Ptr<BleSpectrumSignalParameters> sfParams =
-            DynamicCast<BleSpectrumSignalParameters>(params);
-        // add power to received power
-        Simulator::Schedule(params->duration, &BlePhy::EndNoise, this, params->psd);
-        *m_receivingPower += *params->psd;
-        // m_ReceptionStart();
-        if (sfParams)
-        {
-            uint8_t channel = sfParams->GetChannel();
-            // Choose highest SNR if multiple
-            if (m_params.size() < 1)
-            {
-                m_params.push_back(sfParams);
-                sfParams->SetBer(0);
-                // generate ending event
-                sfParams->SetEvent(
-                    Simulator::Schedule(sfParams->duration, &BlePhy::EndRx, this, sfParams));
-            }
-            else
-            {
-                // check if there is a collision
-                sfParams->SetBer(0);
-                sfParams->SetEvent(
-                    Simulator::Schedule(sfParams->duration, &BlePhy::EndRx, this, sfParams));
-                for (auto& it : m_params)
-                {
-                    if (it->GetChannel() == channel)
-                    {
-                        // Co-channel rejection:
-                        // 6 dB ==> 4.0
-                        // 11 dB ==> 12.6
-                        double ccrejection = 12.6;
+        NS_LOG_INFO("Cannot start receiving without being in receive state.");
+        return;
+    }
 
-                        // if there is a collision,
-                        //   No problem if 6dB power difference,
-                        //   but other is corrupted;
-                        if (Integral(*it->psd) * ccrejection < Integral(*sfParams->psd))
-                        {
-                            it->SetBer(10);
-                        }
-                        else
-                        {
-                            // if 6dB lower power, there is no detection
-                            if (Integral(*it->psd) > ccrejection * Integral(*sfParams->psd))
-                            {
-                                sfParams->SetBer(10);
-                            }
-                            else
-                            {
-                                // in all the other cases,
-                                // the signal gets not detected,
-                                // but the other packet is corrupted.
-                                sfParams->SetBer(10);
-                                it->SetBer(10);
-                            }
-                        }
-                    }
-                }
-                m_params.push_back(sfParams);
+    NS_LOG_INFO("Receiving starts now");
+    // update BER
+    UpdateBer();
+    // do something with params
+    Ptr<BleSpectrumSignalParameters> sfParams = DynamicCast<BleSpectrumSignalParameters>(params);
+    // add power to received power
+    Simulator::Schedule(params->duration, &BlePhy::EndNoise, this, params->psd);
+    *m_receivingPower += *params->psd;
+    // m_ReceptionStart();
+    if (!sfParams)
+    {
+        NS_LOG_WARN("RX_VECTOR is empty!");
+        return;
+    }
+
+    // Stop receiving if the packet is not for me
+    bool isForMe = GetLinkController()->StartReceivePreamble(sfParams->aip->GetBleAccessAddress());
+    if (!isForMe)
+    {
+        NS_LOG_INFO("Receiving stops now");
+
+        int temp = 0;
+        for (auto& it : m_params)
+        {
+            if (it == params)
+            {
+                m_params.erase(m_params.begin() + temp);
             }
+            temp++;
         }
+        ChangeState(BlePhy::State::IDLE);
+        return;
+    }
+
+    uint8_t channel = sfParams->GetChannel();
+    // Choose highest SNR if multiple
+    if (m_params.size() < 1)
+    {
+        m_params.push_back(sfParams);
+        sfParams->SetBer(0);
+        // generate ending event
+        sfParams->SetEvent(Simulator::Schedule(sfParams->duration, &BlePhy::EndRx, this, sfParams));
     }
     else
     {
-        NS_LOG_INFO("Cannot start receiving without being in receive state.");
+        // check if there is a collision
+        sfParams->SetBer(0);
+        sfParams->SetEvent(Simulator::Schedule(sfParams->duration, &BlePhy::EndRx, this, sfParams));
+        for (auto& it : m_params)
+        {
+            if (it->GetChannel() == channel)
+            {
+                // Co-channel rejection:
+                // 6 dB ==> 4.0
+                // 11 dB ==> 12.6
+                double ccrejection = 12.6;
+
+                // if there is a collision,
+                //   No problem if 6dB power difference,
+                //   but other is corrupted;
+                if (Integral(*it->psd) * ccrejection < Integral(*sfParams->psd))
+                {
+                    it->SetBer(10);
+                }
+                else
+                {
+                    // if 6dB lower power, there is no detection
+                    if (Integral(*it->psd) > ccrejection * Integral(*sfParams->psd))
+                    {
+                        sfParams->SetBer(10);
+                    }
+                    else
+                    {
+                        // in all the other cases,
+                        // the signal gets not detected,
+                        // but the other packet is corrupted.
+                        sfParams->SetBer(10);
+                        it->SetBer(10);
+                    }
+                }
+            }
+        }
+        m_params.push_back(sfParams);
     }
 }
 
@@ -627,14 +650,11 @@ BlePhy::SetReceiverMode(bool receiver)
 // }
 
 // void
-// BlePhy::NotifyRxBegin(Ptr<const WifiPsdu> psdu, const RxPowerWattPerChannelBand& rxPowersW)
+// BlePhy::NotifyRxBegin(Ptr<BleAirInterfacePacket> aip)
 // {
-//     if (psdu && !m_phyRxBeginTrace.IsEmpty())
+//     if (!m_phyRxBeginTrace.IsEmpty())
 //     {
-//         for (auto& mpdu : *PeekPointer(psdu))
-//         {
-//             m_phyRxBeginTrace(mpdu->GetProtocolDataUnit(), rxPowersW);
-//         }
+//         m_phyRxBeginTrace(aip);
 //     }
 // }
 

@@ -85,13 +85,15 @@ BleLinkController::GetNetDevice() const
 void
 BleLinkController::SetPhy(Ptr<BlePhy> phy)
 {
-    GetNetDevice()->SetPhy(phy);
+    m_phy = phy;
+    phy->TraceConnectWithoutContext("PhyRxBegin",
+                                    MakeCallback(&BleLinkController::StartReceivePreamble, this));
 }
 
 Ptr<BlePhy>
 BleLinkController::GetPhy() const
 {
-    return GetNetDevice()->GetPhy();
+    return m_phy;
 }
 
 void
@@ -273,15 +275,40 @@ BleLinkController::SendAirInterfacePacket(Ptr<BleLinkManager> lm)
     }
 }
 
-void
-BleLinkController::ReceiveOk(Ptr<BleAirInterfacePacket> aip)
+bool
+BleLinkController::StartReceivePreamble(BleAccessAddress accessAddress)
 {
     NS_LOG_FUNCTION(this);
     if (!GetBBManager()->GetActiveLinkManager())
     {
         NS_LOG_DEBUG("No active link manager at this moment.");
-        return;
+        return false;
     }
+
+    Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
+    if (!lm->IsConnected() && accessAddress == BleAccessAddress::GetBroadcast())
+    {
+        NS_LOG_INFO("Receiving an advertising PDU.");
+        return true;
+    }
+    else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
+    {
+        NS_LOG_INFO("Receiving a data PDU.");
+        lm->SetAnchorPoint(Simulator::Now());
+        return true;
+    }
+    else
+    {
+        NS_LOG_INFO("Receiving a packet that was not for me");
+        return false;
+    }
+}
+
+void
+BleLinkController::ReceiveOk(Ptr<BleAirInterfacePacket> aip)
+{
+    NS_LOG_FUNCTION(this);
+    NS_ASSERT_MSG(GetBBManager()->GetActiveLinkManager(), "No active link manager at this moment.");
 
     Ptr<Packet> packet = aip->GetProtocolDataUnit();
     // Get Access address
@@ -297,7 +324,7 @@ BleLinkController::ReceiveOk(Ptr<BleAirInterfacePacket> aip)
     pdu->RemoveTrailer(crc);
     if (!crc.CheckCrc24(pdu))
     {
-        // Handle CRC error
+        NS_LOG_WARN("Received a PDU with invalid CRC.");
     }
 
     Ptr<BleLinkManager> lm = GetBBManager()->GetActiveLinkManager();
@@ -313,7 +340,7 @@ BleLinkController::ReceiveOk(Ptr<BleAirInterfacePacket> aip)
     }
     else
     {
-        NS_LOG_INFO("Received a packet that was not for me");
+        NS_ABORT_MSG("Received a packet that was not for me");
     }
     // if (bmh.GetDestAddr() == GetNetDevice()->GetAddress16())
     // {

@@ -172,33 +172,11 @@ class BleLinkManager : public Object
      * \return the queue stores the packets to be transmitted
      */
     Ptr<DropTailQueue<QueueItem>> GetQueue() const;
+    /**
+     * \return the used channels
+     */
+    uint8_t GetCurrentChannelIndex() const;
 
-    /**
-     * Returns the last Time that the connection was established.
-     * This equals the end of the last CONNECT_IND PDU that was received.
-     *
-     * \return the last connection established time
-     */
-    Time GetLastTimeConnectionEstablished() const;
-    /**
-     * Record the last connection established time.
-     *
-     * \param lastTime the received time of the CONNECT_IND PDU
-     */
-    void SetLastTimeConnectionEstablished(Time lastTime);
-
-    /**
-     * Returns the start of the previous transmit window.
-     *
-     * \return the start time of the previous TxWindow
-     */
-    Time GetLastTxWindowTime() const;
-    /**
-     * Record the last TxWindow start time.
-     *
-     * \param lastTime the start time of the TxWindow
-     */
-    void SetLastTxWindowTime(Time lastTime);
     /**
      * Returns the next time that the device can send a packet over the associated link.
      * Also, this time is set to be the beginning of the last TxWindow and will be used for
@@ -208,10 +186,14 @@ class BleLinkManager : public Object
     /**
      * Check if the input time is within the TxWindow that was last calculated.
      *
-     * \param thisTime the time to be checked
-     * \return true if 'thisTime' is inside the TxWindow
+     * \param time the time to be checked
+     * \return true if input time is inside the TxWindow
      */
-    bool IsInsideLastTxWindow(Time thisTime);
+    bool IsInsideConnEvent(Time time);
+    /**
+     * Prepare for the next TxWindow.
+     */
+    void PrepareTxWindow();
     /**
      * Start the next TxWindow.
      */
@@ -220,10 +202,6 @@ class BleLinkManager : public Object
      * End the current TxWindow.
      */
     void EndTxWindow();
-    /**
-     * Prepare for the next TxWindow.
-     */
-    void PrepareNextTxWindow();
 
     /**
      * Collect the next pdu to be transmitted.
@@ -238,6 +216,16 @@ class BleLinkManager : public Object
      */
     Ptr<BlePhyChannelPdu> GetCurrentPdu() const;
 
+    /**
+     * Transmit an advertising PDU.
+     *
+     * \param type the type of the Advertising PDU
+     */
+    void SendAdvPdu(BleLinkLayerHeader::BleAdvPduType type);
+    /**
+     * Transmit the next PDU.
+     */
+    void SendDataPdu();
     /**
      * Deal with the Link Layer when a transmission is finished.
      */
@@ -262,52 +250,18 @@ class BleLinkManager : public Object
     void StartConnEvent();
 
     /**
-     * \param md the MD bit of the received PDU
-     */
-    void SetPeerHasMoreData(bool md);
+     * Record the anchor point time.
+     * 
+     * \param time the time of the first C->P packet in a connection event
+    */
+    void SetAnchorPoint(Time time);
     /**
-     * \return the MD bit of the received PDU
-     */
-    bool GetPeerHasMoreData() const;
+     * Return the anchor point time.
+     * 
+     * \return the time of the first C->P packet in the current connection event
+    */
+    Time GetAnchorPoint() const;
 
-    /**
-     * \return true if the device needs to send at least one packet in this TxWindow, even though it
-     * has no data in the queue
-     */
-    bool NeedToSendAtLeastOne();
-
-    /**
-     * \param md the last MD bit that this device send to peer.
-     */
-    void SetMyLastMD(bool md);
-    /**
-     * \return the last MD bit that this device send to peer.
-     */
-    bool GetMyLastMD() const;
-
-    /**
-     * \param nesn the NESN bit of the received PDU
-     * \return true if TX new data
-     */
-    bool ManageSeqNumTx(bool nesn);
-    /**
-     * \param sn the SN bit of the received PDU
-     * \return true if RX new data
-     */
-    bool ManageSeqNumRx(bool sn);
-
-    /**
-     * \param sn the SN bit in the PDU to be transmitted
-     */
-    void SetSN(bool sn);
-    /**
-     * \param nesn the NESN bit the PDU to be transmitted
-     */
-    void SetNESN(bool nesn);
-    /**
-     * \param hopIncrement used for channel selection algorithm (should be a random number)
-     */
-    void SetHopIncrement(uint8_t hopIncrement);
     /**
      * Channel Selection algorithm
      */
@@ -326,9 +280,9 @@ class BleLinkManager : public Object
      */
     void SetUsedChannels(std::vector<uint8_t> usedChannels);
     /**
-     * \return the used channels
+     * \param hopIncrement used for channel selection algorithm (should be a random number)
      */
-    uint8_t GetCurrentChannelIndex() const;
+    void SetHopIncrement(uint8_t hopIncrement);
 
     /**
      * Assign a fixed random variable stream number to the random variables
@@ -364,12 +318,6 @@ class BleLinkManager : public Object
      * Terminate advertising event.
      */
     void EndAdvEvent();
-    /**
-     * Transmit an advertising PDU.
-     *
-     * \param type the type of the Advertising PDU
-     */
-    void SendAdvPdu(BleLinkLayerHeader::BleAdvPduType type);
 
     /**
      * \param interval the interval between two scan windows.
@@ -397,9 +345,45 @@ class BleLinkManager : public Object
     void EndScanWindow();
 
     /**
-     * Transmit the next PDU.
+     * \return true if the device needs to send at least one packet in this TxWindow, even though it
+     * has no data in the queue
      */
-    void SendDataPdu();
+    bool NeedToSendAtLeastOne();
+    /**
+     * \param nesn the NESN bit of the received PDU
+     * \return true if TX new data
+     */
+    bool ManageSeqNumTx(bool nesn);
+    /**
+     * \param sn the SN bit of the received PDU
+     * \return true if RX new data
+     */
+    bool ManageSeqNumRx(bool sn);
+
+    /**
+     * \param md the MD bit of the received PDU
+     */
+    void SetPeerHasMoreData(bool md);
+    /**
+     * \return the MD bit of the received PDU
+     */
+    bool GetPeerHasMoreData() const;
+    /**
+     * \param md the last MD bit that this device send to peer.
+     */
+    void SetMyLastMD(bool md);
+    /**
+     * \return the last MD bit that this device send to peer.
+     */
+    bool GetMyLastMD() const;
+    /**
+     * \param sn the SN bit in the PDU to be transmitted
+     */
+    void SetSN(bool sn);
+    /**
+     * \param nesn the NESN bit the PDU to be transmitted
+     */
+    void SetNESN(bool nesn);
 
     Ptr<DropTailQueue<QueueItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;         //!< associated baseband manager
@@ -424,15 +408,12 @@ class BleLinkManager : public Object
     Time m_scanInterval; //!< scan interval
 
     bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
-                              //!< establishment.
-                              //!< This value is set to false by SetLastTimeConnectionEstablished(),
-                              //!< and set to true by SetLastTxWindowTime()
+                              //!< establishment. Set to true by SetLastTxWindowTime()
     EventId m_txWindowStart;  //!< next TxWindow
     EventId m_txWindowEnd;    //!< end of current TxWindow
-    Time m_lastTimeConnectionEstablished; //!< the received time of last CONNECT_IND
-    Time m_lastTxWindowTime;              //!< the start time of the last TxWindow
-    Ptr<BlePhyChannelPdu> m_currentPdu;   //!< the PDU to be transmitted next
-    bool m_currentIsDummy;                //!< true if there is no data in the current PDU
+    Time m_anchor;            //!< the time of the anchor point
+    Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next
+    bool m_currentIsDummy;              //!< true if there is no data in the current PDU
 
     uint8_t m_lastUnmappedChannelIndex;  //!< unmapped channel index for previous connection event
     uint8_t m_unmappedChannelIndex;      //!< unmapped channel index for current connection event

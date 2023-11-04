@@ -187,6 +187,7 @@ BleNetDevice::CompleteConfig()
     }
     m_phy->SetDevice(this);
     m_linkController->SetNetDevice(this);
+    m_linkController->SetPhy(m_phy);
     m_bbManager->SetNetDevice(this);
 
     Ptr<DropTailQueue<BleQueueDiscItem>> packetQueue = Create<DropTailQueue<BleQueueDiscItem>>();

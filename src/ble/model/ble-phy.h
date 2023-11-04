@@ -38,9 +38,9 @@ namespace ns3
 
 const int NB_BANDS = 40;
 const double BANDWIDTH = 2e6;
-const double TX_PREP_TIME = 5;
+const double TX_PREP_TIME = 1;
 // time needed to start up transmitter in microseconds
-const double RX_PREP_TIME = 5;
+const double RX_PREP_TIME = 1;
 // time needed to start up receiver in microseconds
 
 class SpectrumChannel;
@@ -268,10 +268,15 @@ class BlePhy : public SpectrumPhy
     //  * Public method used to fire a PhyRxBegin trace.
     //  * Implemented for encapsulation purposes.
     //  *
-    //  * \param psdu the PSDU being transmitted
-    //  * \param rxPowersW the receive power per channel band in Watts
+    //  * \param aip the received air interface packet
     //  */
-    // void NotifyRxBegin(Ptr<const WifiPsdu> psdu, const RxPowerWattPerChannelBand& rxPowersW);
+    // void NotifyRxBegin(Ptr<BleAirInterfacePacket> aip);
+    // /**
+    //  * TracedCallback signature for PhyRxBegin trace source.
+    //  *
+    //  * \param aip the received air interface packet
+    //  */
+    // typedef void (*PhyRxBeginTracedCallback)(Ptr<BleAirInterfacePacket> aip);
     // /**
     //  * Public method used to fire a PhyRxEnd trace.
     //  * Implemented for encapsulation purposes.
@@ -363,6 +368,8 @@ class BlePhy : public SpectrumPhy
 
     BlePhy::State m_currentState;
 
+    TracedCallback<Ptr<BleAirInterfacePacket>>
+        m_phyRxBeginTrace; //!< Trace source recording the RX beginning time
     TracedCallback<Ptr<const Packet>, uint8_t>
         m_phyMonitorSniffTxTrace; //!< Trace source simulating a BLE device in monitor mode sniffing
                                   //!< all transmitted frames
