@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #include "ble-link-controller.h"
@@ -181,17 +180,6 @@ BleLinkController::GetChannelBasedOnChannelIndex(uint8_t channelIndex) const
  * END OF GETTERS AND SETTERS *
  ******************************/
 
-/******************************
- * CALLBACK related functions *
- ******************************/
-
-void
-BleLinkController::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb)
-{
-    NS_LOG_FUNCTION(this);
-    m_phyMacTxStartCallback = cb;
-}
-
 // void
 // BleLinkController::StartTransmissionNoArgs()
 // {
@@ -231,17 +219,33 @@ void
 BleLinkController::PrepareForReception(Ptr<BleLinkManager> lm)
 {
     NS_LOG_FUNCTION(this);
-    if (GetBBManager()->GetActiveLinkManager())
+    if (lm == GetBBManager()->GetActiveLinkManager())
     {
         if (GetPhy()->GetState() == BlePhy::State::IDLE)
+        {
             GetPhy()->PrepareRX();
+        }
         else
+        {
             NS_LOG_WARN("Phy is still busy, not possible to RX, current PHY state = "
                         << GetPhy()->GetState());
+        }
     }
     else
     {
         GetPhy()->ChangeState(BlePhy::State::IDLE);
+    }
+}
+
+void
+BleLinkController::EndReception(Ptr<BleLinkManager> lm)
+{
+    NS_LOG_FUNCTION(this);
+    if (lm == GetBBManager()->GetActiveLinkManager())
+    {
+        NS_LOG_INFO("End listening on the channel.");
+        GetPhy()->ChangeState(BlePhy::State::IDLE);
+        GetBBManager()->SetActiveLinkManager(nullptr);
     }
 }
 

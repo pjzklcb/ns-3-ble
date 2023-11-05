@@ -113,6 +113,7 @@ BleLinkManager::DoDispose()
     m_scanEnd.Cancel();
     m_txWindowStart.Cancel();
     m_txWindowEnd.Cancel();
+    m_rxEnd.Cancel();
 }
 
 void
@@ -500,7 +501,9 @@ BleLinkManager::StartAdvEvent()
     }
     else if (m_bbManager->GetActiveLinkManager() != this)
     {
-        NS_LOG_WARN("Device is under control of some other link managers.");
+        NS_LOG_INFO("Device is under control of some other link managers"
+                    << ", active LM = " << m_bbManager->GetActiveLinkManager()
+                    << ", current PHY state = " << m_bbManager->GetPhyState());
         return;
     }
 
@@ -556,7 +559,9 @@ BleLinkManager::StartScanWindow()
     }
     else if (m_bbManager->GetActiveLinkManager() != this)
     {
-        NS_LOG_WARN("Device is under control of some other link managers.");
+        NS_LOG_INFO("Device is under control of some other link managers"
+                    << ", active LM = " << m_bbManager->GetActiveLinkManager()
+                    << ", current PHY state = " << m_bbManager->GetPhyState());
         return;
     }
 
@@ -606,7 +611,7 @@ BleLinkManager::StartConnEvent()
     }
     else if (m_bbManager->GetActiveLinkManager() != this)
     {
-        NS_LOG_INFO(" The BB manager is busy, this TX Window will be skipped"
+        NS_LOG_INFO("Device is under control of some other link managers"
                     << ", active LM = " << m_bbManager->GetActiveLinkManager()
                     << ", current PHY state = " << m_bbManager->GetPhyState());
 
@@ -630,6 +635,11 @@ BleLinkManager::StartConnEvent()
         Simulator::ScheduleNow(&BleLinkController::PrepareForReception,
                                m_bbManager->GetLinkController(),
                                this);
+        // End listenning if no packets received
+        m_rxEnd = Simulator::Schedule(T_SLOT,
+                                      &BleLinkController::EndReception,
+                                      m_bbManager->GetLinkController(),
+                                      this);
     }
     else
     {
@@ -779,10 +789,15 @@ BleLinkManager::HandleTxDone()
                                 &BleLinkController::PrepareForReception,
                                 m_bbManager->GetLinkController(),
                                 this);
+            // End listenning if no packets received
+            m_rxEnd = Simulator::Schedule(T_SLOT + T_IFS,
+                                          &BleLinkController::EndReception,
+                                          m_bbManager->GetLinkController(),
+                                          this);
         }
         else
         {
-            // Schedule the next connection event (start listen 6ms early)
+            // Schedule the next connection event (start listen early)
             Time nextConnEvent = GetAnchorPoint() + m_associatedLink->GetConnInterval() -
                                  Simulator::Now() - MicroSeconds(3);
             Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
@@ -794,10 +809,16 @@ BleLinkManager::HandleTxDone()
     {
         if (IsInsideConnEvent(Simulator::Now()))
         {
+            // Wait for the P->C packet
             Simulator::Schedule(T_IFS,
                                 &BleLinkController::PrepareForReception,
                                 m_bbManager->GetLinkController(),
                                 this);
+            // End listening if no packets received
+            m_rxEnd = Simulator::Schedule(T_SLOT + T_IFS,
+                                          &BleLinkController::EndReception,
+                                          m_bbManager->GetLinkController(),
+                                          this);
         }
         else
         {
@@ -854,9 +875,10 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
     NS_LOG_FUNCTION(this << pdu);
     NS_ASSERT(IsConnected());
 
-    // Cancel TX Windows
+    // Cancel TX Window and listen channel
     m_txWindowStart.Cancel();
     m_txWindowEnd.Cancel();
+    m_rxEnd.Cancel();
 
     // Receive Data PDU
     Ptr<Packet> packet = pdu->GetProtocolDataUnit();
@@ -911,8 +933,8 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
         else
         {
             // Schedule the next connection event
-            Time nextConnEvent = GetAnchorPoint() + m_associatedLink->GetConnInterval() -
-                                 Simulator::Now();
+            Time nextConnEvent =
+                GetAnchorPoint() + m_associatedLink->GetConnInterval() - Simulator::Now();
             Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
             NS_LOG_INFO("Next connection event is scheduled in:" << nextConnEvent);
             m_bbManager->SetActiveLinkManager(nullptr);

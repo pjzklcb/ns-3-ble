@@ -251,15 +251,15 @@ class BleLinkManager : public Object
 
     /**
      * Record the anchor point time.
-     * 
+     *
      * \param time the time of the first C->P packet in a connection event
-    */
+     */
     void SetAnchorPoint(Time time);
     /**
      * Return the anchor point time.
-     * 
+     *
      * \return the time of the first C->P packet in the current connection event
-    */
+     */
     Time GetAnchorPoint() const;
 
     /**
@@ -407,10 +407,11 @@ class BleLinkManager : public Object
     Time m_scanWindow;   //!< scan window
     Time m_scanInterval; //!< scan interval
 
-    bool m_firstTxWindowDone; //!< false as long as no TxWindow has ended since last connection
-                              //!< establishment. Set to true by SetLastTxWindowTime()
+    /// Connection event parameters
+    bool m_firstTxWindowDone; //!< false if no Tx Window has ended
     EventId m_txWindowStart;  //!< next TxWindow
     EventId m_txWindowEnd;    //!< end of current TxWindow
+    EventId m_rxEnd;          //!< the end of the listen on the channel
     Time m_anchor;            //!< the time of the anchor point
     Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next
     bool m_currentIsDummy;              //!< true if there is no data in the current PDU

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018 KULeuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -14,8 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- * Modified by Pan Jinzhe <pjzklcb@gmail.com>
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 #ifndef BLE_LINK_CONTROLLER_H
@@ -26,7 +25,6 @@
 
 #include <ns3/callback.h>
 #include <ns3/constants.h>
-#include <ns3/generic-phy.h>
 #include <ns3/object.h>
 #include <ns3/packet.h>
 #include <ns3/pointer.h>
@@ -131,11 +129,17 @@ class BleLinkController : public Object
     void SendAirInterfacePacket(Ptr<BleLinkManager> lm);
 
     /**
-     * Prepare for the reception after the transmission
+     * Prepare for the reception after the transmission.
      *
      * \param lm the active link manager
      */
     void PrepareForReception(Ptr<BleLinkManager> lm);
+    /**
+     * End listening the channel.
+     * 
+     * \param lm the active link manager
+    */
+    void EndReception(Ptr<BleLinkManager> lm);
 
     /**
      * Set the callback when the packet is correctly received.
@@ -145,10 +149,6 @@ class BleLinkController : public Object
      * Set the callback when the packet is received wrongly.
      */
     void SetCheckedAckErrorCallback(Callback<void, Ptr<Packet>> callback);
-    /**
-     * Trace callback for receiving a packet.
-     */
-    void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
     /**
      * Parse the Access address of a received packet.
@@ -191,8 +191,6 @@ class BleLinkController : public Object
 
     Callback<void, Ptr<Packet>> m_ackChecked;      //!< callback if packet received correcly
     Callback<void, Ptr<Packet>> m_ackCheckedError; //!< callback if packet received wrongly
-    GenericPhyTxStartCallback
-        m_phyMacTxStartCallback; //!< callback to fire if the link changes state (up or down)
 
     // TracedCallback<Ptr<const BlePhyChannelPdu>> m_llTxTrace; //!< Trace Callback function
 };

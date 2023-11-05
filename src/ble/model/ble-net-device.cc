@@ -398,13 +398,6 @@ BleNetDevice::SetPromiscReceiveCallback(NetDevice::PromiscReceiveCallback cb)
     m_promiscRxCallback = cb;
 }
 
-void
-BleNetDevice::SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb)
-{
-    NS_LOG_FUNCTION(this << &cb);
-    GetLinkController()->SetGenericPhyTxStartCallback(cb);
-}
-
 bool
 BleNetDevice::SupportsSendFrom() const
 {

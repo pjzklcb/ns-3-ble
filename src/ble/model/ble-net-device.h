@@ -23,7 +23,6 @@
 #include "constants.h"
 
 #include "ns3/event-id.h"
-#include "ns3/generic-phy.h"
 #include "ns3/net-device.h"
 #include "ns3/nstime.h"
 #include "ns3/packet.h"
@@ -139,13 +138,6 @@ class BleNetDevice : public NetDevice
      * Notify the LL that the TxWindow is skipped
      */
     void NotifyTxWindowSkipped();
-
-    /**
-     * set the callback used to instruct the lower layer to start a TX
-     *
-     * \param cb The generic start of phy message
-     */
-    void SetGenericPhyTxStartCallback(GenericPhyTxStartCallback cb);
 
     void SetIfIndex(const uint32_t index) override;
     uint32_t GetIfIndex() const override;
