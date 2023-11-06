@@ -232,6 +232,10 @@ class BleLinkManager : public Object
     void ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu);
 
     /**
+     * Start a connection setup by sending CONNECT_IND.
+    */
+    void StartConnSetup();
+    /**
      * Start a connection event.
      */
     void StartConnEvent();

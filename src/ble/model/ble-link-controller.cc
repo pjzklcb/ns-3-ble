@@ -85,8 +85,6 @@ void
 BleLinkController::SetPhy(Ptr<BlePhy> phy)
 {
     m_phy = phy;
-    phy->TraceConnectWithoutContext("PhyRxBegin",
-                                    MakeCallback(&BleLinkController::StartReceivePreamble, this));
 }
 
 Ptr<BlePhy>

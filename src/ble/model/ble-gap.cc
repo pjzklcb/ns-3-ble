@@ -530,7 +530,7 @@ BleGap::InitConnection()
 {
     NS_LOG_FUNCTION(this);
 
-    if (m_role == CENTRAL && !m_deviceList.size())
+    if (m_role == CENTRAL && m_deviceList.size() != 0)
     {
         // Set scanInterval and scanWindow
         m_bbManager->SetupScanEvent(m_scanInterval, m_scanWindow, false);

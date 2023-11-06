@@ -437,7 +437,13 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
     }
     else if (m_state == SLAVE)
     {
-        GetQueue()->Dequeue(); // remove the ADV_IND
+        // Cancel all the advertising events
+        m_advStart.Cancel();
+        m_advSubEvent.Cancel();
+        m_advEnd.Cancel();
+        // remove the ADV_IND in the queue
+        GetQueue()->Dequeue();
+
         Simulator::ScheduleNow(&BleLinkManager::PrepareTxWindow, this);
         m_bbManager->SetActiveLinkManager(nullptr);
     }
@@ -564,6 +570,19 @@ BleLinkManager::EndScanWindow()
     // Deactive scan link manager in BBM
     m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
     m_bbManager->SetActiveLinkManager(nullptr);
+}
+
+void
+BleLinkManager::StartConnSetup()
+{
+    NS_LOG_FUNCTION(this);
+
+    // Cancel all the scan windows
+    m_scanEnd.Cancel();
+    m_scanStart.Cancel();
+
+    // Send CONNECT_IND
+    Simulator::Schedule(T_IFS, &BleLinkManager::SendAdvPdu, this, BleLinkLayerHeader::CONNECT_IND);
 }
 
 void
@@ -814,16 +833,8 @@ BleLinkManager::ReceiveAdvPdu(Ptr<const BlePhyChannelPdu> pdu)
     switch (llHeader.GetPduType())
     {
     case BleLinkLayerHeader::ADV_IND:
-        if (m_state == SCANNING)
+        if (m_state == SCANNING || m_state == INITIATING)
         {
-            // Parse the ADV_IND
-            m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::ADV_IND);
-        }
-        else if (m_state == INITIATING)
-        {
-            // Cancel all the scan windows
-            m_scanEnd.Cancel();
-            m_scanStart.Cancel();
             // Parse the ADV_IND
             m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::ADV_IND);
         }
@@ -831,10 +842,6 @@ BleLinkManager::ReceiveAdvPdu(Ptr<const BlePhyChannelPdu> pdu)
     case BleLinkLayerHeader::CONNECT_IND:
         if (m_state == ADVERTISING)
         {
-            // Cancel all the advertising events
-            m_advStart.Cancel();
-            m_advSubEvent.Cancel();
-            m_advEnd.Cancel();
             // Parse the CONNECT_IND
             m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::CONNECT_IND);
         }

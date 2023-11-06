@@ -194,6 +194,7 @@ BleNetDevice::CompleteConfig()
     m_linkController->SetNetDevice(this);
     m_linkController->SetPhy(m_phy);
     m_bbManager->SetNetDevice(this);
+    m_bbManager->SetGap(m_gap);
     m_gap->SetNetDevice(this);
     m_gap->SetBBManager(m_bbManager);
 

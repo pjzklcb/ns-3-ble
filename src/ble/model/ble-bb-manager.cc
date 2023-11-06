@@ -484,11 +484,8 @@ BleBBManager::SetupConnection(Mac48Address advAddr, Ptr<Packet> payload)
     
     m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
 
-    // Send CONNECT_IND
-    Simulator::Schedule(T_IFS,
-                        &BleLinkManager::SendAdvPdu,
-                        m_scanLinkManager,
-                        BleLinkLayerHeader::CONNECT_IND);
+    // Start connection setup by sending CONNECT_IND
+    m_scanLinkManager->StartConnSetup();
 
     m_scanLinkManager->SetUsedChannels(chMap);
     m_scanLinkManager->SetHopIncrement(hop);

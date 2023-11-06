@@ -169,6 +169,11 @@ void
 BlePhy::SetChannel(Ptr<SpectrumChannel> c)
 {
     NS_LOG_FUNCTION(this);
+    // Remove the PHY of this device from the previous channel
+    if (m_channel)
+    {
+        m_channel->RemoveRx(this);
+    }
     c->AddRx(this);
     m_channel = c;
 }
