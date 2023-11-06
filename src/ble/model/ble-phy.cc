@@ -353,6 +353,7 @@ BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
     }
 
     uint8_t channel = sfParams->GetChannel();
+    NS_LOG_UNCOND("packet channel = " << int(channel) <<", phy channel = " << int(GetChannelIndex()));
     // Choose highest SNR if multiple
     if (m_params.size() < 1)
     {
@@ -500,6 +501,7 @@ BlePhy::SetBandwidth(uint32_t bandwidth)
 void
 BlePhy::SetChannelIndex(uint8_t channelIndex)
 {
+    NS_LOG_FUNCTION(this << channelIndex);
     m_channelIndex = channelIndex;
     SetChannel(GetLinkController()->GetChannelBasedOnChannelIndex(channelIndex));
 }

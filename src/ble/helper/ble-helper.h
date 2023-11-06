@@ -112,10 +112,10 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
      * \tparam Args \deduced Template type parameter pack for the sequence of name-value pairs.
      * \param args A sequence of name-value pairs of the attributes to set.
      *
-     * All the attributes specified in this method should exist in the baseband manager.
+     * All the attributes specified in this method should exist in the Generic Access Profile.
      */
     template <typename... Args>
-    void SetBBManagerAttribute(Args&&... args);
+    void SetGapAttribute(Args&&... args);
 
     /**
      * \brief Add mobility model to a physical device
@@ -292,7 +292,7 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
     Ptr<const SpectrumModel> m_spectrumModel;
     std::vector<Ptr<SpectrumChannel>> m_allChannels;
 
-    ObjectFactory m_bbManager;
+    ObjectFactory m_gap;
 };
 
 } // namespace ns3
@@ -306,10 +306,10 @@ namespace ns3
 
 template <typename... Args>
 void
-BleHelper::SetBBManagerAttribute(Args&&... args)
+BleHelper::SetGapAttribute(Args&&... args)
 {
-    m_bbManager.SetTypeId("ns3::BleBBManager");
-    m_bbManager.Set(args...);
+    m_gap.SetTypeId("ns3::BleGap");
+    m_gap.Set(args...);
 }
 
 } // namespace ns3

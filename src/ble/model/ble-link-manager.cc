@@ -43,29 +43,11 @@ BleLinkManager::GetTypeId()
             .SetParent<Object>()
             .SetGroupName("Ble")
             .AddConstructor<BleLinkManager>()
-            .AddAttribute(
-                "AdvInterval",
-                "Delay between two ADV_INDs",
-                TimeValue(MicroSeconds(20000)),
-                MakeTimeAccessor(&BleLinkManager::GetAdvInterval, &BleLinkManager::SetAdvInterval),
-                MakeTimeChecker())
             .AddAttribute("AdvDelay",
                           "Random delay between two advertising windows (in us)",
                           StringValue("ns3::UniformRandomVariable[Min=0|Max=10000]"),
                           MakePointerAccessor(&BleLinkManager::m_advDelayJitter),
-                          MakePointerChecker<RandomVariableStream>())
-            .AddAttribute("ScanInterval",
-                          "Delay between two scan windows",
-                          TimeValue(MicroSeconds(600000)),
-                          MakeTimeAccessor(&BleLinkManager::GetScanInterval,
-                                           &BleLinkManager::SetScanInterval),
-                          MakeTimeChecker())
-            .AddAttribute(
-                "ScanWindow",
-                "The size of the scan window",
-                TimeValue(MicroSeconds(60000)),
-                MakeTimeAccessor(&BleLinkManager::GetScanWindow, &BleLinkManager::SetScanWindow),
-                MakeTimeChecker());
+                          MakePointerChecker<RandomVariableStream>());
     return tid;
 }
 
@@ -356,7 +338,6 @@ BleLinkManager::SetAdvInterval(Time interval)
 Time
 BleLinkManager::GetAdvInterval() const
 {
-    NS_LOG_FUNCTION(this);
     return m_advInterval;
 }
 
@@ -370,7 +351,6 @@ BleLinkManager::SetScanInterval(Time interval)
 Time
 BleLinkManager::GetScanInterval() const
 {
-    NS_LOG_FUNCTION(this);
     return m_scanInterval;
 }
 
@@ -385,18 +365,6 @@ Time
 BleLinkManager::GetScanWindow() const
 {
     return m_scanWindow;
-}
-
-void
-BleLinkManager::SetPeerAddress(Mac48Address address)
-{
-    m_peerAddress = address;
-}
-
-Mac48Address
-BleLinkManager::GetPeerAddress() const
-{
-    return m_peerAddress;
 }
 
 void
@@ -463,6 +431,8 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
     }
     else if (m_state == SCANNING || m_state == INITIATING)
     {
+        m_scanStart.Cancel();
+        m_scanEnd.Cancel();
         Simulator::ScheduleNow(&BleLinkManager::StartScanWindow, this);
     }
     else if (m_state == SLAVE)
@@ -589,7 +559,7 @@ BleLinkManager::EndScanWindow()
     NS_LOG_FUNCTION(this);
 
     NS_LOG_INFO("End of the current scan window. "
-                << "My Role = " << m_expectedRole << ", my state =" << m_state);
+                << "My Role = " << m_expectedRole << ", my state = " << m_state);
     // Set phy in standby mode after current RX event is done,
     // Deactive scan link manager in BBM
     m_bbManager->GetPhy()->ChangeState(BlePhy::State::IDLE);
@@ -844,7 +814,12 @@ BleLinkManager::ReceiveAdvPdu(Ptr<const BlePhyChannelPdu> pdu)
     switch (llHeader.GetPduType())
     {
     case BleLinkLayerHeader::ADV_IND:
-        if (m_state == SCANNING || m_state == INITIATING)
+        if (m_state == SCANNING)
+        {
+            // Parse the ADV_IND
+            m_bbManager->HandleAdvPdu(payload, BleLinkLayerHeader::ADV_IND);
+        }
+        else if (m_state == INITIATING)
         {
             // Cancel all the scan windows
             m_scanEnd.Cancel();

@@ -19,6 +19,7 @@
 
 #include "ble-net-device.h"
 
+#include "ble-gap.h"
 #include "ble-bb-manager.h"
 #include "ble-link-controller.h"
 #include "ble-link-manager.h"
@@ -175,13 +176,17 @@ BleNetDevice::DoInitialize()
     {
         m_linkController->Initialize();
     }
+    if (m_gap)
+    {
+        m_gap->Initialize();
+    }
     NetDevice::DoInitialize();
 }
 
 void
 BleNetDevice::CompleteConfig()
 {
-    if (!m_phy || !m_bbManager || !m_linkController || !m_node || m_configComplete)
+    if (!m_phy || !m_gap || !m_bbManager || !m_linkController || !m_node || m_configComplete)
     {
         return;
     }
@@ -189,6 +194,8 @@ BleNetDevice::CompleteConfig()
     m_linkController->SetNetDevice(this);
     m_linkController->SetPhy(m_phy);
     m_bbManager->SetNetDevice(this);
+    m_gap->SetNetDevice(this);
+    m_gap->SetBBManager(m_bbManager);
 
     Ptr<DropTailQueue<BleQueueDiscItem>> packetQueue = Create<DropTailQueue<BleQueueDiscItem>>();
     packetQueue->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
@@ -209,6 +216,14 @@ BleNetDevice::SetPhy(Ptr<BlePhy> phy)
 {
     NS_LOG_FUNCTION(this << phy);
     m_phy = phy;
+    CompleteConfig();
+}
+
+void
+BleNetDevice::SetGap(Ptr<BleGap> gap)
+{
+    NS_LOG_FUNCTION(this << gap);
+    m_gap = gap;
     CompleteConfig();
 }
 
@@ -237,6 +252,12 @@ Ptr<BlePhy>
 BleNetDevice::GetPhy() const
 {
     return m_phy;
+}
+
+Ptr<BleGap>
+BleNetDevice::GetGap() const
+{
+    return m_gap;
 }
 
 Ptr<BleBBManager>

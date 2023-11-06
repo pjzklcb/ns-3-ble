@@ -104,19 +104,6 @@ class BleLinkManager : public Object
     void NextState();
 
     /**
-     * Record the MAC address of the advertiser that want to be connected with.
-     *
-     * \param address the MAC address of the connectable advertiser
-     */
-    void SetPeerAddress(Mac48Address address);
-    /**
-     * Return the MAC address of the advertiser that want to be connected with.
-     *
-     * \return the MAC address of the connectable advertiser
-     */
-    Mac48Address GetPeerAddress() const;
-
-    /**
      * Create and setup a Link to a specific receiver with the role as expected role at the end of
      * the setup process. FYI, connInterval == 0 means random connectioninterval
      *
@@ -285,20 +272,6 @@ class BleLinkManager : public Object
     void SetHopIncrement(uint8_t hopIncrement);
 
     /**
-     * Assign a fixed random variable stream number to the random variables
-     * used by this model.  Return the number of streams (possibly zero) that
-     * have been assigned.
-     *
-     * \param stream first stream index to use
-     *
-     * \return the number of stream indices assigned by this model
-     */
-    int64_t AssignStreams(int64_t stream);
-
-  private:
-    void DoDispose() override;
-
-    /**
      * \param interval the interval between two ADV_INDs.
      */
     void SetAdvInterval(Time interval);
@@ -306,18 +279,6 @@ class BleLinkManager : public Object
      * \return the interval between two ADV_INDs.
      */
     Time GetAdvInterval() const;
-    /**
-     * Start an advertising event.
-     */
-    void StartAdvEvent();
-    /**
-     * Start an advertising subevent on a particular channel.
-     */
-    void StartAdvSubEvent();
-    /**
-     * Terminate advertising event.
-     */
-    void EndAdvEvent();
 
     /**
      * \param interval the interval between two scan windows.
@@ -335,6 +296,34 @@ class BleLinkManager : public Object
      * \return the size of the scan window.
      */
     Time GetScanWindow() const;
+
+    /**
+     * Assign a fixed random variable stream number to the random variables
+     * used by this model.  Return the number of streams (possibly zero) that
+     * have been assigned.
+     *
+     * \param stream first stream index to use
+     *
+     * \return the number of stream indices assigned by this model
+     */
+    int64_t AssignStreams(int64_t stream);
+
+  private:
+    void DoDispose() override;
+
+    /**
+     * Start an advertising event.
+     */
+    void StartAdvEvent();
+    /**
+     * Start an advertising subevent on a particular channel.
+     */
+    void StartAdvSubEvent();
+    /**
+     * Terminate advertising event.
+     */
+    void EndAdvEvent();
+
     /**
      * Start the scan window.
      */
@@ -391,7 +380,6 @@ class BleLinkManager : public Object
     Role m_expectedRole;                   //!< expected role of the device in the associated link
     std::vector<uint8_t> m_advChMap;       //!< primary advertising channel indices
     Ptr<BleLink> m_associatedLink;         //!< the associated link
-    Mac48Address m_peerAddress;            //!< the MAC address of the peer device
 
     /// Advertising parameters
     EventId m_advStart;    //!< advertising start

@@ -118,10 +118,6 @@ class BleLinkController : public Object
     Time GetStartTimePacket() const;
 
     /**
-     * Transmit the current packet
-     */
-    // void StartTransmissionNoArgs();
-    /**
      * Transmit the packet from the active link manager buffer
      *
      * \param lm the active link manager

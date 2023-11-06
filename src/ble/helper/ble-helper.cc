@@ -101,6 +101,7 @@ BleHelper::EnableLogComponents()
         LogComponentEnable("BleErrorModel", LOG_LEVEL_ALL);
         LogComponentEnable("BleNetDevice", LOG_LEVEL_ALL);
         LogComponentEnable("BleLinkController", LOG_LEVEL_ALL);
+        LogComponentEnable("BleGap", LOG_LEVEL_ALL);
         LogComponentEnable("BleBBManager", LOG_LEVEL_ALL);
         LogComponentEnable("BleLinkManager", LOG_LEVEL_ALL);
         LogComponentEnable("BleLink", LOG_LEVEL_ALL);
@@ -114,6 +115,7 @@ BleHelper::EnableLogComponents()
         LogComponentEnable("BleNetDevice", LOG_LEVEL_WARN);
         LogComponentEnable("BleNetDevice", LOG_DEBUG);
         LogComponentEnable("BleLinkController", LOG_LEVEL_WARN);
+        LogComponentEnable("BleGap", LOG_LEVEL_WARN);
         LogComponentEnable("BleBBManager", LOG_LEVEL_WARN);
         LogComponentEnable("BleLinkManager", LOG_LEVEL_WARN);
         LogComponentEnable("BleLink", LOG_LEVEL_WARN);
@@ -127,6 +129,7 @@ BleHelper::EnableLogComponents()
         LogComponentEnable("BleNetDevice", LOG_LEVEL_INFO);
         LogComponentEnable("BleNetDevice", LOG_LOGIC);
         LogComponentEnable("BleLinkController", LOG_LEVEL_INFO);
+        LogComponentEnable("BleGap", LOG_LEVEL_INFO);
         LogComponentEnable("BleBBManager", LOG_LEVEL_INFO);
         LogComponentEnable("BleLinkManager", LOG_LEVEL_INFO);
         LogComponentEnable("BleLinkManager", LOG_LOGIC);
@@ -194,13 +197,16 @@ BleHelper::Install(NodeContainer c)
         phy->SetAntenna(Create<IsotropicAntennaModel>());
         phy->SetMobility(nodeI->GetObject<MobilityModel>());
 
-        // Create Baseband Manager
-        Ptr<BleBBManager> bbManager = m_bbManager.Create<BleBBManager>();
-        bbManager->SetAddress(Mac48Address::Allocate());
-
         // Create Link Controller
         Ptr<BleLinkController> blc = CreateObject<BleLinkController>();
         blc->SetAllChannels(m_allChannels);
+
+        // Create Baseband Manager
+        Ptr<BleBBManager> bbManager = CreateObject<BleBBManager>();
+        bbManager->SetAddress(Mac48Address::Allocate());
+
+        // Create Generic Access Profile
+        Ptr<BleGap> gap = m_gap.Create<BleGap>();
 
         // Create NetDevice
         Ptr<BleNetDevice> deviceI = CreateObject<BleNetDevice>();
@@ -208,6 +214,7 @@ BleHelper::Install(NodeContainer c)
 
         // Configure
         deviceI->SetPhy(phy);
+        deviceI->SetGap(gap);
         deviceI->SetBBManager(bbManager);
         deviceI->SetLinkController(blc);
         nodeI->AddDevice(deviceI);
@@ -268,6 +275,9 @@ BleHelper::AssignStreams(NetDeviceContainer c, int64_t stream)
         Ptr<BleNetDevice> device = DynamicCast<BleNetDevice>(netDevice);
         if (device)
         {
+            // Handle any random numbers in the GAP objects.
+            currentStream += device->GetGap()->AssignStreams(currentStream);
+
             // Handle any random numbers in the BBManager objects.
             currentStream += device->GetBBManager()->AssignStreams(currentStream);
         }

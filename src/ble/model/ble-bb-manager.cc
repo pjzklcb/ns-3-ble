@@ -20,6 +20,7 @@
 #include "ble-bb-manager.h"
 
 #include "adv-header.h"
+#include "ble-gap.h"
 #include "ble-link-controller.h"
 #include "ble-net-device.h"
 
@@ -41,25 +42,8 @@ BleBBManager::GetTypeId()
     static TypeId tid =
         TypeId("ns3::BleBBManager")
             .SetParent<Object>()
-            .AddConstructor<BleBBManager>()
             .SetGroupName("Ble")
-            .AddAttribute("AdvJitter",
-                          "A uniform random variable to cause the initial ADV_IND starting time "
-                          "(after simulation time 0) "
-                          "to be distributed between 0 and the AdvInterval.",
-                          StringValue("ns3::UniformRandomVariable"),
-                          MakePointerAccessor(&BleBBManager::m_advJitter),
-                          MakePointerChecker<UniformRandomVariable>())
-            .AddAttribute("EnableAdvJitter",
-                          "If advertising are enabled, whether to jitter the initial send event.",
-                          BooleanValue(true),
-                          MakeBooleanAccessor(&BleBBManager::m_enableAdvJitter),
-                          MakeBooleanChecker())
-            .AddAttribute("AdvGeneration",
-                          "Whether or not ADV_INDs are generated.",
-                          BooleanValue(true),
-                          MakeBooleanAccessor(&BleBBManager::m_enableAdvGeneration),
-                          MakeBooleanChecker())
+            .AddConstructor<BleBBManager>()
             .AddAttribute(
                 "ActiveScaning",
                 "If true, we send Scan Requests. If false, we don't."
@@ -101,6 +85,21 @@ BleBBManager::DoDispose()
 {
     NS_LOG_FUNCTION_NOARGS();
     m_netDevice = nullptr;
+    if (m_gap)
+    {
+        m_gap->Dispose();
+        m_gap = nullptr;
+    }
+    if (m_advLinkManager)
+    {
+        m_advLinkManager->Dispose();
+        m_advLinkManager = nullptr;
+    }
+    if (m_scanLinkManager)
+    {
+        m_scanLinkManager->Dispose();
+        m_scanLinkManager = nullptr;
+    }
     if (m_activeLinkManager)
     {
         m_activeLinkManager->Dispose();
@@ -115,26 +114,6 @@ BleBBManager::DoDispose()
         }
     }
     m_linkManagers.clear();
-    m_enableAdvGeneration = false;
-}
-
-void
-BleBBManager::DoInitialize()
-{
-    NS_LOG_FUNCTION(this);
-
-    if (m_enableAdvGeneration)
-    {
-        uint64_t jitterUs =
-            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger(0, 100000)) : 0;
-        NS_LOG_DEBUG("Scheduling initial ADV_IND for device " << GetAddress() << " at time "
-                                                              << jitterUs << "us");
-        Simulator::Schedule(MicroSeconds(jitterUs), &BleBBManager::SetupAdvEvent, this);
-    }
-    else
-    {
-        SetupScanEvent();
-    }
 }
 
 int64_t
@@ -142,7 +121,6 @@ BleBBManager::AssignStreams(int64_t stream)
 {
     NS_LOG_FUNCTION(this << stream);
     uint64_t currentStream = stream;
-    m_advJitter->SetStream(currentStream++);
     m_advLinkManager->AssignStreams(currentStream);
     return currentStream - stream;
 }
@@ -159,6 +137,13 @@ BleBBManager::SetNetDevice(Ptr<BleNetDevice> netDevice)
 }
 
 void
+BleBBManager::SetGap(Ptr<BleGap> gap)
+{
+    NS_LOG_FUNCTION(this << gap);
+    m_gap = gap;
+}
+
+void
 BleBBManager::SetAddress(Mac48Address address)
 {
     m_address = address;
@@ -168,6 +153,12 @@ Ptr<BleNetDevice>
 BleBBManager::GetNetDevice() const
 {
     return m_netDevice;
+}
+
+Ptr<BleGap>
+BleBBManager::GetGap() const
+{
+    return m_gap;
 }
 
 Mac48Address
@@ -399,45 +390,60 @@ BleBBManager::SendPacket()
 }
 
 void
-BleBBManager::SetupAdvEvent()
+BleBBManager::SetupAdvEvent(Time advInterval, Ptr<Packet> payload)
 {
     NS_LOG_FUNCTION(this);
 
-    // Generating advertising PDU
+    // Add advertiser address
     AdvIndHeader advInd;
+    payload->PeekHeader(advInd);
     advInd.SetAdvA(m_address);
-    Ptr<Packet> payload = Create<Packet>();
-    payload->AddHeader(advInd);
+    Ptr<Packet> packet = Create<Packet>();
+    packet->AddHeader(advInd);
 
     // Create and setup the advertising link manager
     m_advLinkManager = CreateObject<BleLinkManager>(); // last adv link manager will dispose
+    m_advLinkManager->SetAdvInterval(advInterval);
     m_advLinkManager->SetBBManager(this);
     m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
 
     // Enqueue the advertising PDU
-    m_advLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
+    m_advLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
 }
 
 void
-BleBBManager::SetupScanEvent()
+BleBBManager::SetupScanEvent(Time scanInterval, Time scanWindow, bool discovery)
 {
     NS_LOG_FUNCTION(this);
 
-    // Create and setup scanning LinkManager
-    m_scanLinkManager = CreateObject<BleLinkManager>(); // last scan link manager will dispose
+    // Check the GAP's operation procedure
+    if (discovery)
+    {
+        // last scan link manager will dispose
+        m_scanLinkManager = CreateObject<BleLinkManager>();
+    }
+    // Setup scanning LinkManager
+    m_scanLinkManager->SetScanInterval(scanInterval);
+    m_scanLinkManager->SetScanWindow(scanWindow);
     m_scanLinkManager->SetBBManager(this);
+
+    // If is SCANNING STATE
+    // 1. Switch to INITIATING STATE
+    // 2. Start scanning until ADV_IND from advertisers in the list is received
     m_scanLinkManager->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
 }
 
 void
-BleBBManager::SetupConnection(Mac48Address advAddr)
+BleBBManager::SetupConnection(Mac48Address advAddr, Ptr<Packet> payload)
 {
     NS_LOG_FUNCTION(this << advAddr);
 
-    // Connection parameters
+    ConnectIndHeader connectInd;
+    payload->PeekHeader(connectInd);
+    Time connInterval = MicroSeconds(connectInd.GetInterval() * 1250);
+    // Generate connection parameters except connInterval and connPeripheralLatency
     Time txWindowSize = MicroSeconds(2500);   // 4*1250 in Microseconds
     Time txWindowOffset = MicroSeconds(5000); // 1*1250 in Microseconds
-    Time connInterval = MicroSeconds(125000); // 10*1250 in Microseconds
 
     // Randomly generate the channel map
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
@@ -459,24 +465,24 @@ BleBBManager::SetupConnection(Mac48Address advAddr)
     // Generate CONNECT_IND and enqueue it
     uint8_t winSize = txWindowSize.GetMicroSeconds() / 1250;
     uint16_t winOffset = txWindowOffset.GetMicroSeconds() / 1250;
-    uint16_t interval = connInterval.GetMicroSeconds() / 1250;
     uint64_t chM = 0;
     for (size_t i = 0; i < chMap.size(); i++)
     {
         chM |= 1ULL << chMap[i];
     }
-    ConnectIndHeader connectInd;
+    
+    // Setting other fields of CONNECT_IND
     connectInd.SetInitA(m_address);
-    connectInd.SetAdvA(m_scanLinkManager->GetPeerAddress());
+    connectInd.SetAdvA(advAddr);
     connectInd.SetAccessAddress(accessAddress);
     connectInd.SetWinSize(winSize);
     connectInd.SetWinOffset(winOffset);
-    connectInd.SetInterval(interval);
     connectInd.SetChM(chM);
     connectInd.SetHop(hop);
-    Ptr<Packet> payload = Create<Packet>();
-    payload->AddHeader(connectInd);
-    m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(payload));
+    Ptr<Packet> packet = Create<Packet>();
+    packet->AddHeader(connectInd);
+    
+    m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
 
     // Send CONNECT_IND
     Simulator::Schedule(T_IFS,
@@ -525,33 +531,21 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
     {
     case BleLinkLayerHeader::ADV_IND: {
         NS_ASSERT_MSG(lm == m_scanLinkManager, "Only scanLinkManager can deal with ADV_IND!");
-        // Parsing ADV_IND payload
-        AdvIndHeader advInd;
-        payload->PeekHeader(advInd);
-        Mac48Address advAddr = advInd.GetAdvA();
+
         if (lm->GetState() == BleLinkManager::SCANNING)
         {
             // Record the advertiser's MAC address
-            lm->SetPeerAddress(advAddr);
-            // 1. Switch to INITIATING STATE
-            // 2. Start scanning until another ADV_IND from the same advertiser is received
-            lm->SetupLinkManager(BleLinkManager::LL_CENTRAL_ROLE);
+            m_gap->AddDiscoverableDevice(payload);
         }
         else if (lm->GetState() == BleLinkManager::INITIATING)
         {
-            if (advAddr == lm->GetPeerAddress())
-            {
-                // If receive another ADV_IND from the same advertisier,
-                // 1. Send CONNECT_IND
-                // 2. Create a P2P link
-                // 3. After TX done, switch to the CONNECTION STATE
-                SetupConnection(advAddr);
-            }
+            m_gap->CheckDiscoverableDevice(payload);
         }
         break;
     }
     case BleLinkLayerHeader::CONNECT_IND: {
         NS_ASSERT_MSG(lm == m_advLinkManager, "Only advLinkManager can deal with CONNECT_IND!");
+
         // Parsing CONNECT_IND payload
         ConnectIndHeader connectInd;
         payload->PeekHeader(connectInd);
@@ -561,6 +555,12 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
             return;
         }
         Mac48Address initAddr = connectInd.GetInitA();
+        // Forward up to GAP to check whether in connectable mode
+        if (!m_gap->IsConnectable(initAddr))
+        {
+            return;
+        }
+
         BleAccessAddress accessAddress = connectInd.GetAccessAddress();
         m_addressMap.insert(std::pair<Mac48Address, BleAccessAddress>(initAddr, accessAddress));
 

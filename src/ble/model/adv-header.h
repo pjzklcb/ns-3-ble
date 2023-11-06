@@ -43,7 +43,7 @@ class AdvIndHeader : public Header
         uint8_t length{0x02};         //!< length of the AD data
         uint8_t commonDataType{0x01}; //!< common data type
         bool limitedDiscMode{0};      //!< LE Limited Discoverable Mode
-        bool generalDiscMode{1};      //!< LE General Discoverable Mode
+        bool generalDiscMode{0};      //!< LE General Discoverable Mode
         bool brNotSupported{0};       //!< BR/EDR Not Supported
         bool cSmltCapable{1}; //!< Simultaneous LE and BR/EDR to Same Device Capable (Controller)
         bool hSmltCapable{1}; //!< Simultaneous LE and BR/EDR to Same Device Capable (Host)
@@ -56,7 +56,7 @@ class AdvIndHeader : public Header
     {
         uint8_t length{0x02};         //!< length of the AD Data
         uint8_t commonDataType{0x0a}; //!< common data type
-        uint8_t powerLevel{0x07};     //!< TX Power Level
+        uint8_t powerLevel{0};     //!< TX Power Level
     };
 
     AdvIndHeader();
@@ -75,26 +75,52 @@ class AdvIndHeader : public Header
     uint32_t Deserialize(Buffer::Iterator start) override;
 
     /**
-     * Set the AdvA field
+     * Set the AdvA field.
      *
      * \param address the MAC address of the advertiser
      */
     void SetAdvA(Mac48Address address);
     /**
-     * Return the AdvA field
+     * Return the AdvA field.
      *
      * \return the MAC address of the advertiser
      */
     Mac48Address GetAdvA() const;
 
     /**
-     * Set the TX Power Level
+     * Set the General Discoverable Mode.
+     *
+     * \param mode the General Discoverable Mode flag
+     */
+    void SetGeneralDiscMode(bool mode);
+    /**
+     * Return the General Discoverable Mode
+     *
+     * \return the General Discoverable Mode flag
+     */
+    bool GetGeneralDiscMode() const;
+
+    /**
+     * Set the Limited Discoverable Mode.
+     *
+     * \param mode the Limited Discoverable Mode flag
+     */
+    void SetLimitedDiscMode(bool mode);
+    /**
+     * Return the Limited Discoverable Mode.
+     *
+     * \return the Limited Discoverable Mode flag
+     */
+    bool GetLimitedDiscMode() const;
+
+    /**
+     * Set the TX Power Level.
      *
      * \param powerLevel the TX Power Level
      */
     void SetTxPowerLevel(uint8_t powerLevel);
     /**
-     * Return the TX Power Level
+     * Return the TX Power Level.
      *
      * \return the TX Power Level
      */

@@ -70,6 +70,30 @@ AdvIndHeader::GetAdvA() const
     return m_advA;
 }
 
+void 
+AdvIndHeader::SetGeneralDiscMode(bool mode)
+{
+    m_flags.generalDiscMode = mode;
+}
+
+bool 
+AdvIndHeader::GetGeneralDiscMode() const
+{
+    return m_flags.generalDiscMode;
+}
+
+void 
+AdvIndHeader::SetLimitedDiscMode(bool mode)
+{
+    m_flags.limitedDiscMode = mode;
+}
+
+bool 
+AdvIndHeader::GetLimitedDiscMode() const
+{
+    return m_flags.limitedDiscMode;
+}
+
 void
 AdvIndHeader::SetTxPowerLevel(uint8_t powerLevel)
 {

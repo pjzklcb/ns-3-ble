@@ -180,25 +180,6 @@ BleLinkController::GetChannelBasedOnChannelIndex(uint8_t channelIndex) const
  * END OF GETTERS AND SETTERS *
  ******************************/
 
-// void
-// BleLinkController::StartTransmissionNoArgs()
-// {
-//     NS_LOG_FUNCTION(this);
-//     NS_ASSERT(GetCurrentPdu());
-
-//     if (StartTransmission(GetCurrentPdu()->Copy(), false))
-//     {
-//         m_retransmissionCount++;
-//         m_llTxTrace(GetCurrentPdu());
-//         // Get lastSend time
-//         m_lastSend = Simulator::Now();
-//     }
-//     else
-//     {
-//         NS_LOG_FUNCTION("Start transmission failed.");
-//     }
-// }
-
 bool
 BleLinkController::StartTransmission(Ptr<BleAirInterfacePacket> aip, bool ackPacket)
 {

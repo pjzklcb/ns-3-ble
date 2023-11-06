@@ -44,6 +44,7 @@ class DropTailQueue;
 class BleLinkController;
 class BleLink;
 class BleNetDevice;
+class BleGap;
 
 /**
  * \ingroup ble
@@ -90,6 +91,10 @@ class BleBBManager : public Object
      */
     void SetNetDevice(Ptr<BleNetDevice> netDevice);
     /**
+     * \param gap the generic access profile to use.
+     */
+    void SetGap(Ptr<BleGap> gap);
+    /**
      * \param address the MAC address of the device.
      */
     void SetAddress(Mac48Address address);
@@ -98,6 +103,10 @@ class BleBBManager : public Object
      * \return the Net Device we are currently using.
      */
     Ptr<BleNetDevice> GetNetDevice() const;
+    /**
+     * \return the generic access profile we are currently using.
+     */
+    Ptr<BleGap> GetGap() const;
     /**
      * \return the MAC address of the device.
      */
@@ -131,8 +140,9 @@ class BleBBManager : public Object
      * Initiator generate CONNECT_IND and creates a link.
      *
      * \param advAddr the MAC address of the advertiser
+     * \param payload the payload of the CONNECT_IND
      */
-    void SetupConnection(Mac48Address advAddr);
+    void SetupConnection(Mac48Address advAddr, Ptr<Packet> payload);
     /**
      * Advertiser received CONNECT_IND and creates a link.
      *
@@ -211,13 +221,20 @@ class BleBBManager : public Object
 
     /**
      * Create and setup advertising link manager and schedule an advertising event.
+     *
+     * \param advInterval the advertising interval
+     * \param payload the payload of the advertising interval
      */
-    void SetupAdvEvent();
+    void SetupAdvEvent(Time advInterval, Ptr<Packet> payload);
     /**
      * Create and setup the scanning process which trigger active or passive scanning based on the
      * active scanning flag.
+     *
+     * \param scanInterval the interval of scanning events
+     * \param scanWindow the duration of the scan window
+     * \param discovery the flag for GAP's operation procedure (1 for discovery, 0 for connection)
      */
-    void SetupScanEvent();
+    void SetupScanEvent(Time scanInterval, Time scanWindow, bool discovery);
     /**
      * Parse the received advertising PDU.
      *
@@ -246,7 +263,6 @@ class BleBBManager : public Object
 
   private:
     void DoDispose() override;
-    void DoInitialize() override;
 
     /**
      * Randomly assign an Access Address to a P2P link.
@@ -277,21 +293,16 @@ class BleBBManager : public Object
      */
     bool GetActiveScanning() const;
 
-    Ptr<BleNetDevice> m_netDevice;                         //!< net device of the baseband manager
-    Mac48Address m_address;                                //!< MAC Address of the device
+    Ptr<BleNetDevice> m_netDevice; //!< net device of the baseband manager
+    Ptr<BleGap> m_gap;             //!< generic access profile associated to this device
+    Mac48Address m_address;        //!< MAC Address of the device
     std::list<Ptr<BleLinkManager>> m_linkManagers;         //!< The LinkManagers list of the device
     std::map<Mac48Address, BleAccessAddress> m_addressMap; //!< address map of P2P links
     Ptr<BleLinkManager>
         m_activeLinkManager; //!< The LinkManager that has control over the device at this moment
 
-    /// Advertising parameters
-    Ptr<BleLinkManager> m_advLinkManager; //!< advertising link manager
-    bool m_enableAdvGeneration;           //!< flag whether ADV_INDs are being generated
-    bool m_enableAdvJitter; //!< flag whether the first ADV_IND should be generated at random time
-    Ptr<UniformRandomVariable>
-        m_advJitter; //!< UniformRandomVariable to randomize the time of the first ADV_IND
-
-    /// Scanning parameters
+    /// Advertising and scanning parameters
+    Ptr<BleLinkManager> m_advLinkManager;  //!< advertising link manager
     Ptr<BleLinkManager> m_scanLinkManager; //!< scanning link manager
     bool m_activeScanning;                 //!< active scanning
     Ptr<RandomVariableStream> m_scanDelay; //!< RandomVariable used to randomize the time of the

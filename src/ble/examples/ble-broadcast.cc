@@ -1,6 +1,5 @@
-/* -*- Mode:C++; c-file-style:"gnu"; indent-tabs-mode:nil; -*- */
 /*
- * Copyright (c) 2018 KU Leuven
+ * Copyright (c) 2023
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -15,11 +14,7 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * Author: Stijn Geysen <stijn.geysen@student.kuleuven.be>
- *          Based on the lora ns-3 module written by Brecht Reynders.
- *          This module can be found here:
- *https://github.com/networkedsystems/lora-ns3/blob/master/model/lora-mac-header.h
-
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
  */
 
 // Include a header file from your module to test.
@@ -56,21 +51,21 @@ int
 main(int argc, char** argv)
 {
     int nbIterations = 1;
-    double length = 30;           //<! Square room with length as distance
+    double length = 30; //<! Square room with length as distance
     // int pktsize = 12;             //!< Size of packtets, in bytes
-    int duration = 30;           //<! Duration of the simulation in seconds
+    int duration = 30; //<! Duration of the simulation in seconds
     // int packetSendDuration = 100; //<! Time during which new packets should be quied
-    bool verbose = false;         // Enable logging
-    bool dynamic = false;         // Wether the nodes are moving yes or no
+    bool verbose = false; // Enable logging
+    bool dynamic = false; // Wether the nodes are moving yes or no
     // bool scheduled = true;        // Schedule the TX windows instead of random parameters.
     // bool broadcastAvoidCollisions = true;
     // Try to avoid 2 nodes being in advertising mode at the same time
-    uint32_t nNodes = 5; // Number of nodes
+    uint32_t nNodes = 2; // Number of nodes
     // uint32_t nbConnInterval = 3200;
     // [MAX 3200]  nbConnInterval*1,25ms = size of connection interval.
     // if nbConnInterval = 0, each link will get a random conn interval
     // int interval = 4 * nNodes; //!< Time between two packets from the same node
-                               //(for good results, should be larger than nNodes*nbConnInterval(s)
+    //(for good results, should be larger than nNodes*nbConnInterval(s)
     // Ptr<OutputStreamWrapper> m_stream = 0; // Stream for waterfallcurve
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
 
@@ -116,8 +111,20 @@ main(int argc, char** argv)
         mobility.Install(bleNodes);
 
         // Create the nodes
-        NetDeviceContainer bleNetDevices;
-        bleNetDevices = helper.Install(bleNodes);
+        NetDeviceContainer pDevice;
+        helper.SetGapAttribute("GapRole",
+                               EnumValue(BleGap::PERIPHERAL),
+                               "DiscoveryMode",
+                               EnumValue(BleGap::GENERAL_DISCOVERABLE_MODE),
+                               "ConnectionMode",
+                               EnumValue(BleGap::UNDIRECTED_CONNECTABLE_MODE));
+        pDevice = helper.Install(bleNodes.Get(0));
+        NetDeviceContainer bleNetDevices = pDevice;
+
+        NetDeviceContainer cDevice;
+        helper.SetGapAttribute("GapRole", EnumValue(BleGap::CENTRAL));
+        cDevice = helper.Install(bleNodes.Get(1));
+        bleNetDevices.Add(cDevice);
 
         // Create links between the nodes
         // helper.CreateAllLinks (bleNetDevices, scheduled, nbConnInterval);

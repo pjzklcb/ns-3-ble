@@ -48,6 +48,7 @@ class Channel;
 class BleQueueDiscItem;
 class BleChannel;
 class SpectrumErrorModel;
+class BleGap;
 class BleBBManager;
 class BleLinkManager;
 class BleLinkController;
@@ -87,6 +88,10 @@ class BleNetDevice : public NetDevice
      */
     void SetPhy(Ptr<BlePhy> phy);
     /**
+     * \param gap the generic access profile to use.
+     */
+    void SetGap(Ptr<BleGap> gap);
+    /**
      * \param bbManager the BaseBand manager to use.
      */
     void SetBBManager(Ptr<BleBBManager> bbManager);
@@ -103,6 +108,10 @@ class BleNetDevice : public NetDevice
      * \return the phy we are currently using.
      */
     Ptr<BlePhy> GetPhy() const;
+    /**
+     * \return the generic access profile we are currently using.
+     */
+    Ptr<BleGap> GetGap() const;
     /**
      * \return the BaseBand manager we are currently using.
      */
@@ -185,8 +194,9 @@ class BleNetDevice : public NetDevice
     bool m_linkUp;      //!< tells if the link is up
 
     Ptr<BlePhy> m_phy;                       //!< physical layer of this device associated objects
-    Ptr<BleBBManager> m_bbManager;           //!< the BaseBand manager associated to this device.
-    Ptr<BleLinkController> m_linkController; //!< the link controller associated to this device.
+    Ptr<BleGap> m_gap;                       //!< generic access profile associated to this device
+    Ptr<BleBBManager> m_bbManager;           //!< the BaseBand manager associated to this device
+    Ptr<BleLinkController> m_linkController; //!< the link controller associated to this device
     bool m_configComplete;                   //!< configuration complete
 
     // traceback functions
