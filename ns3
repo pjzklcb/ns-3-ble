@@ -2,6 +2,7 @@
 
 import argparse
 import atexit
+import functools
 import glob
 import os
 import re
@@ -10,6 +11,7 @@ import subprocess
 import sys
 
 ns3_path = os.path.dirname(os.path.abspath(__file__))
+append_to_ns3_path = functools.partial(os.path.join, ns3_path)
 out_dir = os.sep.join([ns3_path, "build"])
 lock_file = os.sep.join([ns3_path, ".lock-ns3_%s_build" % sys.platform])
 
@@ -431,7 +433,7 @@ def remove_dir(dir_to_remove, dry_run, directory_qualifier=""):
     dir_to_remove = os.path.abspath(dir_to_remove)
     if os.path.exists(dir_to_remove):
         if (".." in os.path.relpath(dir_to_remove, ns3_path)
-            or os.path.abspath(dir_to_remove) == os.path.abspath(ns3_path)):
+                or os.path.abspath(dir_to_remove) == os.path.abspath(ns3_path)):
             # In case the directory to remove isn't within
             # the current ns-3 directory, print an error
             # message for the dry-run case
@@ -466,17 +468,19 @@ def clean_cmake_artifacts(dry_run=False):
         dirname = os.path.dirname(cmake_cache_file)
         remove_dir(dirname, dry_run, "CMake cache")
 
-    dirs_to_remove = [os.path.join(ns3_path, "testpy-output"),
-                      os.path.join(ns3_path, "__pycache__")
+    dirs_to_remove = ["testpy-output",
+                      "__pycache__",
+                      "build",
+                      "cmake-cache"
                       ]
-    for dir_to_remove in dirs_to_remove:
+    for dir_to_remove in map(append_to_ns3_path, dirs_to_remove):
         remove_dir(dir_to_remove, dry_run)
 
     remove_file(lock_file, dry_run)
 
 
 def clean_docs_and_tests_artifacts(dry_run=False):
-    docs_dir = os.path.join(ns3_path, 'doc')
+    docs_dir = append_to_ns3_path('doc')
 
     file_artifacts = ["doxygen.log",
                       "doxygen.warnings.log",
@@ -499,16 +503,16 @@ def clean_docs_and_tests_artifacts(dry_run=False):
 
 
 def clean_pip_packaging_artifacts(dry_run=False):
-    pip_dirs = [os.path.join(ns3_path, "dist"),
-                os.path.join(ns3_path, "nsnam.egg-info"),
-                os.path.join(ns3_path, "wheelhouse")
+    pip_dirs = ["dist",
+                "nsnam.egg-info",
+                "wheelhouse"
                 ]
-    for directory in pip_dirs:
+    for directory in map(append_to_ns3_path, pip_dirs):
         remove_dir(directory, dry_run)
 
 
 def clean_vcpkg_artifacts(dry_run=False):
-    remove_dir(os.path.join(ns3_path, "vcpkg"), dry_run)
+    remove_dir(append_to_ns3_path("vcpkg"), dry_run)
 
 
 def search_cmake_cache(build_profile):
@@ -597,7 +601,7 @@ def project_configured(current_cmake_cache_folder):
 
 def configure_cmake(cmake, args, current_cmake_cache_folder, current_cmake_generator, output, dry_run=False):
     # Aggregate all flags to configure CMake
-    cmake_args = [cmake]
+    cmake_args = [cmake, "-S", ns3_path]
 
     if not project_configured(current_cmake_cache_folder):
         # Create a new cmake_cache folder if one does not exist
@@ -622,6 +626,8 @@ def configure_cmake(cmake, args, current_cmake_cache_folder, current_cmake_gener
             cmake_args.append(f"-DPython3_LIBRARY_DIRS={sysconfig.get_config_var('LIBDIR')}")
             cmake_args.append(f"-DPython3_INCLUDE_DIRS={sysconfig.get_config_var('INCLUDEPY')}")
             cmake_args.append(f"-DPython3_EXECUTABLE={sys.executable}")
+
+    cmake_args.extend(["-B", current_cmake_cache_folder])
 
     # C++ standard
     if args.cxx_standard is not None:
@@ -724,20 +730,13 @@ def configure_cmake(cmake, args, current_cmake_cache_folder, current_cmake_gener
     # Append CMake flags passed using the -- separator
     cmake_args.extend(args.program_args)
 
-    # Configure cmake
-    cmake_args.append("..")  # for now, assuming the cmake_cache directory is inside the ns-3-dev folder
-
     # Echo out the configure command
-    print_and_buffer("cd %s; %s ; cd %s" % (os.path.relpath(current_cmake_cache_folder, ns3_path),
-                                            " ".join(cmake_args),
-                                            os.path.relpath(ns3_path, current_cmake_cache_folder)
-                                            )
-                     )
+    print_and_buffer(" ".join(cmake_args))
 
     # Run cmake
     if not dry_run:
         proc_env = os.environ.copy()
-        ret = subprocess.run(cmake_args, cwd=current_cmake_cache_folder, stdout=output, env=proc_env)
+        ret = subprocess.run(cmake_args, stdout=output, env=proc_env)
         if ret.returncode != 0:
             exit(ret.returncode)
 
@@ -746,7 +745,7 @@ def configure_cmake(cmake, args, current_cmake_cache_folder, current_cmake_gener
 
 def update_scratches_list(current_cmake_cache_folder):
     # Store list of scratches to trigger a reconfiguration step if needed
-    current_scratch_sources = glob.glob(os.path.join(ns3_path, "scratch", "**", "*.cc"), recursive=True)
+    current_scratch_sources = glob.glob(append_to_ns3_path("scratch", "**", "*.cc"), recursive=True)
     with open(os.path.join(current_cmake_cache_folder, "ns3scratches"), "w") as f:
         f.write("\n".join(current_scratch_sources))
 
@@ -788,7 +787,7 @@ def get_program_shortcuts(build_profile, ns3_version):
         # Check if there is a .cc file for that specific program
         source_file_path = os.sep.join(temp_path) + ".cc"
         source_shortcut = False
-        if os.path.exists(os.path.join(ns3_path, source_file_path)):
+        if os.path.exists(append_to_ns3_path(source_file_path)):
             source_shortcut = True
 
         program = program.strip()
@@ -833,7 +832,7 @@ def get_program_shortcuts(build_profile, ns3_version):
         ns3_program_map[colliding_shortcut] = longest_shortcuts
 
     if programs_dict["ns3_runnable_scripts"]:
-        scratch_scripts = glob.glob(os.path.join(ns3_path, "scratch", "*.py"), recursive=True)
+        scratch_scripts = glob.glob(append_to_ns3_path("scratch", "*.py"), recursive=True)
         programs_dict["ns3_runnable_scripts"].extend(scratch_scripts)
 
     for program in programs_dict["ns3_runnable_scripts"]:
@@ -854,16 +853,18 @@ def parse_version(version_str):
 
 def cmake_check_version():
     # Check CMake version
+    minimum_cmake_version = "3.13.0"
     cmake3 = shutil.which("cmake3")
     cmake = cmake3 if cmake3 else shutil.which("cmake")
     if not cmake:
-        print("Error:  CMake not found; please install version 3.10 or greater, or modify", path_variable)
+        print(
+            f"Error:  CMake not found; please install version {minimum_cmake_version} or greater, or modify {path_variable}")
         exit(1)
     cmake = cmake.replace(".EXE", "").replace(".exe", "")  # Trim cmake executable extension
     cmake_output = subprocess.check_output([cmake, "--version"]).decode("utf-8")
     version = re.findall("version (.*)", cmake_output)[0]
-    if parse_version(version) < parse_version("3.10.0"):
-        print("Error:  CMake found at %s but version %s is older than 3.10" % (cmake, version))
+    if parse_version(version) < parse_version(minimum_cmake_version):
+        print(f"Error:  CMake found at {cmake} but version {version} is older than {minimum_cmake_version}")
         exit(1)
     return cmake, version
 
@@ -871,16 +872,14 @@ def cmake_check_version():
 def cmake_build(current_cmake_cache_folder, output, jobs, target=None, dry_run=False, build_verbose=False):
     cmake, version = cmake_check_version()
 
-    # Older CMake versions don't accept the number of jobs directly
-    jobs_part = ("-j %d" % jobs) if parse_version(version) >= parse_version("3.12.0") else ""
-    target_part = (" --target %s" % target) if target else ""
-    cmake_build_command = "%s --build . %s%s" % (cmake, jobs_part, target_part)
+    cmake_args = [cmake, "--build", current_cmake_cache_folder]
+    if jobs:
+        cmake_args.extend(["-j", str(jobs)])
 
-    print_and_buffer("cd %s; %s ; cd %s" % (os.path.relpath(current_cmake_cache_folder, ns3_path),
-                                            cmake_build_command,
-                                            os.path.relpath(ns3_path, current_cmake_cache_folder)
-                                            )
-                     )
+    if target:
+        cmake_args.extend(["--target", target])
+
+    print_and_buffer(" ".join(cmake_args))
     if not dry_run:
         # Assume quiet is not enabled, and print things normally
         kwargs = {"stdout": None,
@@ -898,8 +897,7 @@ def cmake_build(current_cmake_cache_folder, output, jobs, target=None, dry_run=F
             kwargs["stdout"] = subprocess.PIPE
             kwargs["stderr"] = subprocess.PIPE
 
-        ret = subprocess.run(cmake_build_command.split(),
-                             cwd=current_cmake_cache_folder,
+        ret = subprocess.run(cmake_args,
                              env=proc_env,
                              **kwargs,
                              )
@@ -1055,6 +1053,7 @@ def build_step(args,
         non_executable_targets = ["assemble-introspected-command-line",
                                   "check-version",
                                   "cmake-format",
+                                  "cmake-format-check",
                                   "coverage_gcc",
                                   "docs",
                                   "doxygen",
@@ -1316,7 +1315,7 @@ def show_build_version(build_version_string, exit_early=True):
     if build_version_string is None:
         project_not_configured()
 
-    if build_version_string == '' and shutil.which("git") and os.path.exists(os.path.join(ns3_path, ".git")):
+    if build_version_string == '' and shutil.which("git") and os.path.exists(append_to_ns3_path(".git")):
         try:
             build_version_string = subprocess.check_output(["git", "describe", "--dirty"], cwd=ns3_path).decode()
             build_version_string += ("Reconfigure with './ns3 configure --enable-build-version' "
@@ -1422,7 +1421,7 @@ def main():
 
     # If pybindgen exists in the parent directory
     # (e.g. ns3-all-in-one), add it to the PYTHONPATH
-    pybindgen_dir = glob.glob(os.path.abspath(os.path.join(ns3_path, "..", "pybindgen*")))
+    pybindgen_dir = glob.glob(os.path.abspath(append_to_ns3_path("..", "pybindgen*")))
     if pybindgen_dir:
         if "PYTHONPATH" not in os.environ:
             os.environ["PYTHONPATH"] = ""
@@ -1521,7 +1520,7 @@ def main():
 
         # Check for changes in scratch sources and trigger a reconfiguration if sources changed
         if current_cmake_cache_folder:
-            current_scratch_sources = glob.glob(os.path.join(ns3_path, "scratch", "**", "*.cc"),
+            current_scratch_sources = glob.glob(append_to_ns3_path("scratch", "**", "*.cc"),
                                                 recursive=True)
             scratches_file = os.path.join(current_cmake_cache_folder, "ns3scratches")
             if os.path.exists(scratches_file):
