@@ -14,6 +14,7 @@ set(source_files
     model/ble-application.cc
     model/ble-queue-disc-item.cc
     model/adv-header.cc
+    model/ll-control-header.cc
     model/ble-gap.cc
     helper/ble-helper.cc
 )
@@ -35,6 +36,7 @@ set(header_files
     model/ble-application.h
     model/ble-queue-disc-item.h
     model/adv-header.h
+    model/ll-control-header.h
     model/ble-gap.h
     helper/ble-helper.h
 )

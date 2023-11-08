@@ -140,6 +140,16 @@ class BleLinkManager : public Object
      * \return the associated link
      */
     Ptr<BleLink> GetAssociatedLink() const;
+    /**
+     * Record the MAC address of the peer device.
+     * 
+     * \param address the address of the peer device
+    */
+    void SetPeerAddress(Mac48Address address);
+    /**
+     * \return the MAC address of the peer device
+    */
+    Mac48Address GetPeerAddress() const;
 
     /**
      * Associate a baseband manager to the link manager
@@ -233,12 +243,17 @@ class BleLinkManager : public Object
 
     /**
      * Start a connection setup by sending CONNECT_IND.
-    */
+     */
     void StartConnSetup();
     /**
      * Start a connection event.
      */
     void StartConnEvent();
+
+    /**
+     * Excute termination procedure.
+     */
+    void DoTerminate();
 
     /**
      * Record the anchor point time.
@@ -380,6 +395,7 @@ class BleLinkManager : public Object
 
     Ptr<DropTailQueue<QueueItem>> m_queue; //!< queue for PDUs to be transmitted on the link
     Ptr<BleBBManager> m_bbManager;         //!< associated baseband manager
+    Mac48Address m_peerAddress;            //!< MAC address of peer device
     State m_state;                         //!< current LL state
     Role m_expectedRole;                   //!< expected role of the device in the associated link
     std::vector<uint8_t> m_advChMap;       //!< primary advertising channel indices
@@ -400,13 +416,14 @@ class BleLinkManager : public Object
     Time m_scanInterval; //!< scan interval
 
     /// Connection event parameters
-    bool m_firstTxWindowDone; //!< false if no Tx Window has ended
-    EventId m_txWindowStart;  //!< next TxWindow
-    EventId m_txWindowEnd;    //!< end of current TxWindow
-    EventId m_rxEnd;          //!< the end of the listen on the channel
-    Time m_anchor;            //!< the time of the anchor point
+    bool m_firstTxWindowDone;           //!< false if no Tx Window has ended
+    EventId m_txWindowStart;            //!< next TxWindow
+    EventId m_txWindowEnd;              //!< end of current TxWindow
+    EventId m_rxEnd;                    //!< the end of the listen on the channel
+    Time m_anchor;                      //!< the time of the anchor point
     Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next
     bool m_currentIsDummy;              //!< true if there is no data in the current PDU
+    bool m_terminateTimer;              //!< termination timer
 
     uint8_t m_lastUnmappedChannelIndex;  //!< unmapped channel index for previous connection event
     uint8_t m_unmappedChannelIndex;      //!< unmapped channel index for current connection event

@@ -24,6 +24,7 @@
 #include "ble-link-manager.h"
 #include "ble-phy.h"
 #include "constants.h"
+#include "ll-control-header.h"
 
 #include "ns3/ble-access-address.h"
 #include "ns3/callback.h"
@@ -219,6 +220,12 @@ class BleGap : public Object
      * Initiate a connection.
      */
     void InitConnection();
+    /**
+     * Initiate a termination procedure.
+     *
+     * \param address the address of the device that is about to terminate connection with
+     */
+    void InitTermination(Mac48Address address);
 
     /**
      * Check if the device is discoverable and shall send advertising events.
@@ -236,10 +243,10 @@ class BleGap : public Object
 
     /**
      * Check if the advertiser is in the list that the current device try to connect with.
-     * 
+     *
      * \param advAddr the MAC address of the scanned device
      * \return true if is in the list
-    */
+     */
     bool IsTryToConnectWith(Mac48Address advAddr);
     /**
      * Add scanned discoverable devices into the list.
@@ -301,6 +308,13 @@ class BleGap : public Object
      * \param type the type of the advertising PDU
      */
     Ptr<Packet> GenerateAdvData(BleLinkLayerHeader::BleAdvPduType type);
+
+    /**
+     * Generate the payload of LL Control PDUs.
+     *
+     * \param opCode the OpCode of the LL Control PDU
+     */
+    Ptr<Packet> GenerateLLControl(BleLLControlOpcode opCode);
 
     Ptr<BleNetDevice> m_netDevice; //!< net device of the baseband manager
     Mac48Address m_address;        //!< MAC Address of the device

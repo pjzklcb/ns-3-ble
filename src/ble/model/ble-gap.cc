@@ -422,6 +422,28 @@ BleGap::GenerateAdvData(BleLinkLayerHeader::BleAdvPduType type)
     return payload;
 }
 
+Ptr<Packet>
+BleGap::GenerateLLControl(BleLLControlOpcode opCode)
+{
+    NS_LOG_FUNCTION(this << opCode);
+
+    Ptr<Packet> payload = Create<Packet>();
+    switch (opCode)
+    {
+    case BleLLControlOpcode::LL_TERMINATE_IND: {
+        LLTerminateIndHeader llTerminateInd;
+        llTerminateInd.SetErrorCode(LLTerminateIndHeader::CONNECTION_TERMINATED_BY_LOCAL_HOST);
+
+        payload->AddHeader(llTerminateInd);
+        break;
+    }
+    default:
+        NS_ASSERT("Unsupported LL Control PDU OpCode!");
+        break;
+    }
+    return payload;
+}
+
 bool
 BleGap::IsDiscoverable()
 {
@@ -533,11 +555,29 @@ BleGap::InitConnection()
     if (m_role == CENTRAL && m_deviceList.size() != 0)
     {
         // Set scanInterval and scanWindow
+        NS_LOG_INFO("Start scan windows of INITIATING.");
         m_bbManager->SetupScanEvent(m_scanInterval, m_scanWindow, false);
     }
     else
     {
         NS_LOG_INFO("Not in Central role or no device in the list.");
+    }
+}
+
+void
+BleGap::InitTermination(Mac48Address address)
+{
+    NS_LOG_FUNCTION(this << address);
+
+    if (m_bbManager->LinkExists(address))
+    {
+        NS_LOG_INFO("Initiate a termination procedure with device with address = " << address);
+        Ptr<Packet> payload = GenerateLLControl(BleLLControlOpcode::LL_TERMINATE_IND);
+        m_bbManager->SetupTermination(address, payload);
+    }
+    else
+    {
+        NS_ABORT_MSG("No connection with the device with address = " << address);
     }
 }
 

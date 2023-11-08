@@ -23,6 +23,7 @@
 #include "ble-gap.h"
 #include "ble-link-controller.h"
 #include "ble-net-device.h"
+#include "ll-control-header.h"
 
 #include "ns3/log.h"
 #include "ns3/multi-model-spectrum-channel.h"
@@ -278,6 +279,15 @@ BleBBManager::AddLinkManager(Ptr<BleLinkManager> linkManager)
     }
 }
 
+void
+BleBBManager::RemoveLinkManager(Ptr<BleLinkManager> linkManager)
+{
+    NS_LOG_FUNCTION(this << linkManager);
+
+    m_linkManagers.remove(linkManager);
+    m_addressMap.erase(linkManager->GetPeerAddress());
+}
+
 bool
 BleBBManager::LinkManagerExists(Ptr<BleLinkManager> linkManager) const
 {
@@ -384,6 +394,11 @@ BleBBManager::SendPacket()
         }
         BleAccessAddress accessAddress = GetAccessAddress(dest);
         Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
+
+        // Set LLID of the Data PDU
+        BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
+        header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
+        packet->AddHeader(header);
         activeLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
     } // Queue was not empty
     NS_LOG_INFO("Queue is empty");
@@ -470,7 +485,7 @@ BleBBManager::SetupConnection(Mac48Address advAddr, Ptr<Packet> payload)
     {
         chM |= 1ULL << chMap[i];
     }
-    
+
     // Setting other fields of CONNECT_IND
     connectInd.SetInitA(m_address);
     connectInd.SetAdvA(advAddr);
@@ -481,7 +496,7 @@ BleBBManager::SetupConnection(Mac48Address advAddr, Ptr<Packet> payload)
     connectInd.SetHop(hop);
     Ptr<Packet> packet = Create<Packet>();
     packet->AddHeader(connectInd);
-    
+
     m_scanLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
 
     // Start connection setup by sending CONNECT_IND
@@ -516,6 +531,19 @@ BleBBManager::SetupConnection(BleAccessAddress accessAddress,
     // 1. Switch to CONNECTION STATE
     // 2. Prepare the TX Window as Peripheral
     m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
+}
+
+void
+BleBBManager::SetupTermination(Mac48Address address, Ptr<Packet> payload)
+{
+    NS_LOG_FUNCTION(this << address);
+
+    Ptr<BleLinkManager> lm = GetLinkManager(GetAccessAddress(address));
+    // Enqueue the LL_TERMINATE_IND PDU
+    BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
+    header.SetLLID(BleLinkLayerHeader::LL_CONTROL_PDU);
+    payload->AddHeader(header);
+    lm->GetQueue()->Enqueue(Create<QueueItem>(payload));
 }
 
 void

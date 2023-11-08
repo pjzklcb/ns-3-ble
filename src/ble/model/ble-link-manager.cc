@@ -239,6 +239,20 @@ BleLinkManager::GetAssociatedLink() const
     return m_associatedLink;
 }
 
+void 
+BleLinkManager::SetPeerAddress(Mac48Address address)
+{
+    NS_LOG_FUNCTION(this << address);
+    m_peerAddress = address;
+}
+
+Mac48Address 
+BleLinkManager::GetPeerAddress() const
+{
+    return m_peerAddress;
+}
+
+
 Ptr<DropTailQueue<QueueItem>>
 BleLinkManager::GetQueue() const
 {
@@ -636,6 +650,15 @@ BleLinkManager::StartConnEvent()
     }
 }
 
+void 
+BleLinkManager::DoTerminate()
+{
+    NS_LOG_FUNCTION(this);
+
+    m_bbManager->RemoveLinkManager(this);
+    m_bbManager->SetActiveLinkManager(nullptr);
+}
+
 void
 BleLinkManager::SendAdvPdu(BleLinkLayerHeader::BleAdvPduType type)
 {
@@ -696,15 +719,18 @@ BleLinkManager::SendDataPdu()
             Ptr<Packet> packet = item->GetPacket();
 
             BleLinkLayerHeader header;
-            header = BleLinkLayerHeader(DATA_PDU);
-            header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
+            packet->PeekHeader(header);
+            Ptr<Packet> copy = packet->Copy();
+            copy->RemoveHeader(header);
+            // Set other fields in the LL header
             header.SetNESN(m_nExSqNo);
             header.SetSN(m_tSqNo);
             // More data to send
             header.SetMD(!m_queue->IsEmpty());
             SetMyLastMD(!m_queue->IsEmpty());
             header.SetLength(packet->GetSize());
-            SetCurrentPdu(Create<BlePhyChannelPdu>(packet, header));
+
+            SetCurrentPdu(Create<BlePhyChannelPdu>(copy, header));
             m_onePacketSend = true;
         }
         else

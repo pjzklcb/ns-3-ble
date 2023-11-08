@@ -135,6 +135,12 @@ class BleBBManager : public Object
      * \param linkManager the link manager to be added
      */
     void AddLinkManager(Ptr<BleLinkManager> linkManager);
+    /**
+     * Remove a Link Manager from the list
+     *
+     * \param linkManager the link manager to be removed
+     */
+    void RemoveLinkManager(Ptr<BleLinkManager> linkManager);
 
     /**
      * Initiator generate CONNECT_IND and creates a link.
@@ -159,6 +165,13 @@ class BleBBManager : public Object
                          Time txWindowSize,
                          std::vector<uint8_t> chMap,
                          uint8_t hop);
+    /**
+     * Setup a termination procedure.
+     *
+     * \param address the address of the device that is about to terminate the connection with
+     * \param payload the ErrorCode field of the LL_TERMINATE_IND PDU
+     */
+    void SetupTermination(Mac48Address address, Ptr<Packet> payload);
 
     /**
      * Check if a specific link exists

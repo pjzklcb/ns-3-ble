@@ -36,16 +36,6 @@ enum BlePhyChannelPduType
     ISOCHRONOUS_PDU
 };
 
-enum BleLLControlOpcode : uint8_t
-{
-    LL_CONNECTION_UPDATE_IND = 0x00,
-    LL_CHANNEL_MAP_IND,
-    LL_TERMINATE_IND,
-    LL_ENC_REQ,
-    LL_ENC_RSP
-    // TODO
-};
-
 /**
  * \ingroup ble
  *
