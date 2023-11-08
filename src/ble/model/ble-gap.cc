@@ -148,11 +148,7 @@ BleGap::DoDispose()
 {
     NS_LOG_FUNCTION_NOARGS();
     m_netDevice = nullptr;
-    if (m_bbManager)
-    {
-        m_bbManager->Dispose();
-        m_bbManager = nullptr;
-    }
+    m_bbManager = nullptr;
 }
 
 void
@@ -173,6 +169,7 @@ BleGap::DoInitialize()
         InitScanEvent();
         // Try to setup connection with a device in the scanned list
         Simulator::Schedule(MilliSeconds(3600), &BleGap::InitConnection, this);
+        Simulator::Schedule(Seconds(20), &BleGap::InitTermination, this, Mac48Address("00:00:00:00:00:01"));
     }
 }
 

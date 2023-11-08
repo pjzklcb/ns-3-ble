@@ -58,6 +58,7 @@ void
 BleLinkController::DoDispose()
 {
     NS_LOG_FUNCTION(this);
+    m_phy = nullptr;
     if (m_netDevice)
     {
         m_netDevice = nullptr;

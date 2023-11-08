@@ -152,6 +152,17 @@ class BleLinkManager : public Object
     Mac48Address GetPeerAddress() const;
 
     /**
+     * Set the terminate timer once LL_TERMINATE_IND is queued or received.
+     * 
+     * \param timer the initial value of terminate timer
+    */
+    void SetTerminateTimer(bool timer);
+    /**
+     * \return the current value of the terminate timer
+    */
+    bool GetTerminateTimer() const;
+
+    /**
      * Associate a baseband manager to the link manager
      *
      * \param bbm baseband manager to be associated

@@ -57,60 +57,74 @@ LLTerminateIndHeader::~LLTerminateIndHeader()
 {
 }
 
+BleLLControlOpcode 
+LLTerminateIndHeader::Opcode() const
+{
+    return LL_TERMINATE_IND;
+}
+
 void
 LLTerminateIndHeader::SetErrorCode(LLTerminateIndHeader::ErrorCode code)
 {
-    m_code = code;
+    m_errorCode = code;
 }
 
 LLTerminateIndHeader::ErrorCode
 LLTerminateIndHeader::GetErrorCode() const
 {
-    return m_code;
+    return m_errorCode;
 }
 
 void
 LLTerminateIndHeader::Print(std::ostream& os) const
 {
-    os << "LL_TERMINATE_IND PDU, error code = " << int(m_code);
+    os << "LL_TERMINATE_IND PDU, error code = " << int(m_errorCode);
 }
 
 uint32_t
 LLTerminateIndHeader::GetSerializedSize() const
 {
-    return 1;
+    return 2;
 }
 
 void
 LLTerminateIndHeader::Serialize(Buffer::Iterator start) const
 {
-    start.WriteU8(m_code);
+    start.WriteU8(Opcode());
+    start.WriteU8(m_errorCode);
 }
 
 uint32_t
 LLTerminateIndHeader::Deserialize(Buffer::Iterator start)
 {
     Buffer::Iterator i = start;
+    
+    // Check if the opcode is correct
+    if (i.PeekU8() != Opcode())
+    {
+        return 0;
+    }
+    i.ReadU8();
 
     switch (i.ReadU8())
     {
     case 0x00:
-        m_code = SUCCESS;
+        m_errorCode = SUCCESS;
         break;
     case 0x01:
-        m_code = UNKNOWN_HCI_COMMAND;
+        m_errorCode = UNKNOWN_HCI_COMMAND;
         break;
     case 0x02:
-        m_code = UNKNOWN_CONNECTION_IDENTIFIER;
+        m_errorCode = UNKNOWN_CONNECTION_IDENTIFIER;
         break;
     case 0x03:
-        m_code = HARDWARE_FAILURE;
+        m_errorCode = HARDWARE_FAILURE;
         break;
     case 0x04:
-        m_code = PAGE_TIMEOUT;
+        m_errorCode = PAGE_TIMEOUT;
         break;
     case 0x16:
-        m_code = CONNECTION_TERMINATED_BY_LOCAL_HOST;
+        m_errorCode = CONNECTION_TERMINATED_BY_LOCAL_HOST;
         break;
     default:
         break;

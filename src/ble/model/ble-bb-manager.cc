@@ -86,11 +86,7 @@ BleBBManager::DoDispose()
 {
     NS_LOG_FUNCTION_NOARGS();
     m_netDevice = nullptr;
-    if (m_gap)
-    {
-        m_gap->Dispose();
-        m_gap = nullptr;
-    }
+    m_gap = nullptr;
     if (m_advLinkManager)
     {
         m_advLinkManager->Dispose();
@@ -334,7 +330,7 @@ Ptr<BleLinkManager>
 BleBBManager::GetLinkManager(BleAccessAddress address) const
 {
     NS_LOG_FUNCTION(this);
-    NS_ASSERT_MSG(address == BleAccessAddress::GetBroadcast(),
+    NS_ASSERT_MSG(address != BleAccessAddress::GetBroadcast(),
                   "Cannot get broadcast link managers.");
 
     for (auto& lm : m_linkManagers)
@@ -476,6 +472,7 @@ BleBBManager::SetupConnection(Mac48Address advAddr, Ptr<Packet> payload)
 
     // Assign Access address to the link
     BleAccessAddress accessAddress = AssignAccessAddress(advAddr);
+    m_scanLinkManager->SetPeerAddress(advAddr);
 
     // Generate CONNECT_IND and enqueue it
     uint8_t winSize = txWindowSize.GetMicroSeconds() / 1250;
@@ -544,6 +541,7 @@ BleBBManager::SetupTermination(Mac48Address address, Ptr<Packet> payload)
     header.SetLLID(BleLinkLayerHeader::LL_CONTROL_PDU);
     payload->AddHeader(header);
     lm->GetQueue()->Enqueue(Create<QueueItem>(payload));
+    lm->SetTerminateTimer(true);
 }
 
 void
@@ -587,6 +585,7 @@ BleBBManager::HandleAdvPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleAdvPduTyp
         }
 
         BleAccessAddress accessAddress = connectInd.GetAccessAddress();
+        m_advLinkManager->SetPeerAddress(initAddr);
         m_addressMap.insert(std::pair<Mac48Address, BleAccessAddress>(initAddr, accessAddress));
 
         Time connInterval = MicroSeconds(connectInd.GetInterval() * 1250);
@@ -617,7 +616,14 @@ BleBBManager::HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduL
 {
     NS_LOG_FUNCTION(this << llid);
 
-    // Ptr<BleLinkManager> lm = GetActiveLinkManager();
+    Ptr<BleLinkManager> lm = GetActiveLinkManager();
+    if (llid == BleLinkLayerHeader::LL_CONTROL_PDU)
+    {
+        LLTerminateIndHeader LLTerminateInd;
+        payload->PeekHeader(LLTerminateInd);
+        lm->SetTerminateTimer(true);
+        // m_terminateTrace(LLTerminateInd.GetErrorCode());
+    }
 }
 
 } // namespace ns3

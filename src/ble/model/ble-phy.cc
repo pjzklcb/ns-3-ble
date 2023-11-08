@@ -358,7 +358,6 @@ BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
     }
 
     uint8_t channel = sfParams->GetChannel();
-    NS_LOG_UNCOND("packet channel = " << int(channel) <<", phy channel = " << int(GetChannelIndex()));
     // Choose highest SNR if multiple
     if (m_params.size() < 1)
     {

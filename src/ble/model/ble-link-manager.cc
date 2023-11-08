@@ -56,6 +56,7 @@ BleLinkManager::BleLinkManager()
       m_expectedRole(STANDBY_ROLE),
       m_advChMap({37, 38, 39}),
       m_firstTxWindowDone(false),
+      m_terminateTimer(false),
       m_lastUnmappedChannelIndex(0),
       m_hopIncrement(1),
       m_txNewData(true),
@@ -83,6 +84,7 @@ BleLinkManager::DoDispose()
 
     m_queue = nullptr;
     m_currentPdu = nullptr;
+    m_bbManager = nullptr;
     if (m_associatedLink)
     {
         m_associatedLink->Dispose();
@@ -239,19 +241,31 @@ BleLinkManager::GetAssociatedLink() const
     return m_associatedLink;
 }
 
-void 
+void
 BleLinkManager::SetPeerAddress(Mac48Address address)
 {
     NS_LOG_FUNCTION(this << address);
     m_peerAddress = address;
 }
 
-Mac48Address 
+Mac48Address
 BleLinkManager::GetPeerAddress() const
 {
     return m_peerAddress;
 }
 
+void
+BleLinkManager::SetTerminateTimer(bool timer)
+{
+    NS_LOG_FUNCTION(this << timer);
+    m_terminateTimer = timer;
+}
+
+bool
+BleLinkManager::GetTerminateTimer() const
+{
+    return m_terminateTimer;
+}
 
 Ptr<DropTailQueue<QueueItem>>
 BleLinkManager::GetQueue() const
@@ -650,7 +664,7 @@ BleLinkManager::StartConnEvent()
     }
 }
 
-void 
+void
 BleLinkManager::DoTerminate()
 {
     NS_LOG_FUNCTION(this);
@@ -718,7 +732,7 @@ BleLinkManager::SendDataPdu()
             NS_LOG_INFO("Packets left in the queue: " << m_queue->GetCurrentSize());
             Ptr<Packet> packet = item->GetPacket();
 
-            BleLinkLayerHeader header;
+            BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
             packet->PeekHeader(header);
             Ptr<Packet> copy = packet->Copy();
             copy->RemoveHeader(header);
@@ -812,6 +826,13 @@ BleLinkManager::HandleTxDone()
         }
         else
         {
+            if (GetTerminateTimer())
+            {
+                NS_LOG_INFO(
+                    "Terminate the connection with the device with address = " << m_peerAddress);
+                DoTerminate();
+                return;
+            }
             // Schedule the next connection event (start listen early)
             Time nextConnEvent = GetAnchorPoint() + m_associatedLink->GetConnInterval() -
                                  Simulator::Now() - MicroSeconds(3);
@@ -896,34 +917,40 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
     Ptr<Packet> payload = packet->Copy();
     payload->RemoveHeader(llHeader);
 
-    switch (llHeader.GetLLID())
+    // Check if the last TX succeeded
+    m_txNewData = ManageSeqNumTx(llHeader.GetNESN());
+    // Check if received new data
+    bool rxNewData = ManageSeqNumRx(llHeader.GetSN());
+    SetPeerHasMoreData(llHeader.GetMD());
+    uint8_t length = llHeader.GetLength();
+    // Ignore the old data
+    if (rxNewData)
     {
-    case BleLinkLayerHeader::LL_DATA_PDU_START:
-        m_txNewData = ManageSeqNumTx(llHeader.GetNESN());
-        SetPeerHasMoreData(llHeader.GetMD());
-        // Check if received new data
-        if (ManageSeqNumRx(llHeader.GetSN()))
+        switch (llHeader.GetLLID())
         {
-            if (llHeader.GetLength())
+        case BleLinkLayerHeader::LL_DATA_PDU_START:
+            if (length)
             {
-                NS_LOG_INFO("Received a packet with length = " << llHeader.GetLength());
+                NS_LOG_INFO("Received a LL Data PDU with length = " << int(length));
                 m_bbManager->HandleDataPdu(payload, BleLinkLayerHeader::LL_DATA_PDU_START);
             }
             else
             {
                 NS_LOG_INFO("Received a dummy packet.");
             }
+            break;
+        case BleLinkLayerHeader::LL_DATA_PDU_CONTINUE:
+            /* code */
+            break;
+        case BleLinkLayerHeader::LL_CONTROL_PDU:
+            NS_LOG_INFO("Received a LL Control PDU with length = " << int(length));
+            m_bbManager->HandleDataPdu(payload, BleLinkLayerHeader::LL_CONTROL_PDU);
+            break;
+        default:
+            break;
         }
-        break;
-    case BleLinkLayerHeader::LL_DATA_PDU_CONTINUE:
-        /* code */
-        break;
-    case BleLinkLayerHeader::LL_CONTROL_PDU:
-        /* code */
-        break;
-    default:
-        break;
     }
+
     if (m_state == SLAVE)
     {
         Simulator::Schedule(T_IFS, &BleLinkManager::SendDataPdu, this);
@@ -941,6 +968,12 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
         else
         {
             // Schedule the next connection event
+            if (GetTerminateTimer())
+            {
+                NS_LOG_INFO("Terminate the connection with device with address = " << m_peerAddress);
+                DoTerminate();
+                return;
+            }
             Time nextConnEvent =
                 GetAnchorPoint() + m_associatedLink->GetConnInterval() - Simulator::Now();
             Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);

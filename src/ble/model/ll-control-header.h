@@ -51,12 +51,12 @@ class LLTerminateIndHeader : public Header
      */
     enum ErrorCode : uint8_t
     {
-      SUCCESS = 0x00,
-      UNKNOWN_HCI_COMMAND,
-      UNKNOWN_CONNECTION_IDENTIFIER,
-      HARDWARE_FAILURE,
-      PAGE_TIMEOUT,
-      CONNECTION_TERMINATED_BY_LOCAL_HOST = 0x16
+        SUCCESS = 0x00,
+        UNKNOWN_HCI_COMMAND,
+        UNKNOWN_CONNECTION_IDENTIFIER,
+        HARDWARE_FAILURE,
+        PAGE_TIMEOUT,
+        CONNECTION_TERMINATED_BY_LOCAL_HOST = 0x16
     };
 
     LLTerminateIndHeader();
@@ -75,6 +75,10 @@ class LLTerminateIndHeader : public Header
     uint32_t Deserialize(Buffer::Iterator start) override;
 
     /**
+     * The opcode field.
+    */
+    BleLLControlOpcode Opcode() const;
+    /**
      * Set the ErrorCode field.
      *
      * \param code indicates why the connection is about to be terminated
@@ -88,7 +92,7 @@ class LLTerminateIndHeader : public Header
     ErrorCode GetErrorCode() const;
 
   private:
-    ErrorCode m_code;         //!< ErrorCode field
+    ErrorCode m_errorCode; //!< ErrorCode field
 };
 
 } // namespace ns3

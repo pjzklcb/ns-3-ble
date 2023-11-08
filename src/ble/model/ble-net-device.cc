@@ -132,10 +132,10 @@ BleNetDevice::DoDispose()
     NS_LOG_FUNCTION(this);
     m_queue = nullptr;
     m_node = nullptr;
-    if (m_phy)
+    if (m_gap)
     {
-        m_phy->Dispose();
-        m_phy = nullptr;
+        m_gap->Dispose();
+        m_gap = nullptr;
     }
     if (m_bbManager)
     {
@@ -146,6 +146,11 @@ BleNetDevice::DoDispose()
     {
         m_linkController->Dispose();
         m_linkController = nullptr;
+    }
+    if (m_phy)
+    {
+        m_phy->Dispose();
+        m_phy = nullptr;
     }
     m_rxCallback =
         MakeNullCallback<bool, Ptr<NetDevice>, Ptr<const Packet>, uint16_t, const Address&>();
