@@ -326,51 +326,6 @@ BleLinkController::ReceiveOk(Ptr<BleAirInterfacePacket> aip)
     {
         NS_ABORT_MSG("Received a packet that was not for me");
     }
-    // if (bmh.GetDestAddr() == GetNetDevice()->GetAddress16())
-    // {
-    //     bool keepAlive = (header.GetLLID() == 0b01) && (bmh.GetLength() == 0);
-
-    //     // Acknowledgements and flow control:
-    //     lm->SetNESN(bmh.GetNESN());
-    //     lm->SetSN(bmh.GetSN());
-    //     bool receivedNew = lm->ManageSeqNumRx();
-    //     if (receivedNew)
-    //     {
-    //         lm->SetPeerHasMoreData(bmh.GetMD());
-    //         if (keepAlive)
-    //         {
-    //             NS_LOG_INFO("Received a Keep Alive packet");
-    //         }
-    //         else // Received data, callback upper layers
-    //         {
-    //             // NS_ASSERT (bmh.GetLength() > 0);
-    //             NS_LOG_INFO("Received a data packet, length = " << int(bmh.GetLength()));
-    //             m_ackChecked(packet);
-    //         }
-    //     }
-    //     else
-    //     {
-    //         NS_LOG_INFO("Received an old packet, will be ignored");
-    //     }
-
-    //     // Set phy back to IDLE
-    //     this->GetPhy()->ChangeState(BlePhy::State::IDLE);
-
-    //     // Check if I need to send another packet
-    //     if (!(lm->GetMyLastMD() == 0 && bmh.GetMD() == 0 && keepAlive))
-    //     {
-    //         if (!(lm->GetState() == BleLinkManager::State::SCANNING))
-    //         {
-    //             Simulator::Schedule(T_IFS, &BleLinkManager::SendNextPacket, lm);
-    //         }
-    //     }
-    //     else
-    //     {
-    //         NS_LOG_INFO("This connection event is closed");
-    //         lm->SetPeerHasMoreData(false);
-    //         this->GetBBManager()->SetActiveLinkManager(0);
-    //     }
-    // }
 }
 
 void
