@@ -1,0 +1,137 @@
+/*
+ * Copyright (c) 2023
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation;
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ *
+ * Author: Pan Jinzhe <pjzklcb@gmail.com>
+ */
+
+#include "ns3/csma-module.h"
+#include "ns3/internet-module.h"
+#include "ns3/network-module.h"
+#include <ns3/ble-module.h>
+#include <ns3/core-module.h>
+#include <ns3/drop-tail-queue.h>
+#include <ns3/energy-module.h>
+#include <ns3/isotropic-antenna-model.h>
+#include <ns3/mobility-module.h>
+#include <ns3/okumura-hata-propagation-loss-model.h>
+#include <ns3/packet.h>
+#include <ns3/propagation-delay-model.h>
+#include <ns3/propagation-loss-model.h>
+#include <ns3/rng-seed-manager.h>
+#include <ns3/simulator.h>
+#include <ns3/single-model-spectrum-channel.h>
+#include <ns3/spectrum-analyzer.h>
+#include <ns3/spectrum-module.h>
+#include <ns3/spectrum-value.h>
+#include <ns3/trace-helper.h>
+
+#include <iostream>
+#include <unordered_map>
+
+using namespace ns3;
+
+NS_LOG_COMPONENT_DEFINE("BleConnectionExample");
+
+int
+main(int argc, char** argv)
+{
+    int nbIterations = 1;
+    double length = 30; //<! Square room with length as distance
+    // int pktsize = 12;             //!< Size of packtets, in bytes
+    int duration = 30; //<! Duration of the simulation in seconds
+    // int packetSendDuration = 100; //<! Time during which new packets should be quied
+    bool verbose = false; // Enable logging
+    bool dynamic = false; // Wether the nodes are moving yes or no
+    uint32_t nNodes = 2; // Number of nodes
+    Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
+
+    CommandLine cmd;
+    cmd.AddValue("verbose", "Tell application to log if true", verbose);
+
+    cmd.Parse(argc, argv);
+
+    // Enable logging
+    BleHelper helper;
+    if (verbose)
+        helper.EnableLogComponents();
+
+    // Packet::EnablePrinting();
+    // Packet::EnableChecking();
+
+    for (uint8_t iterationI = 0; iterationI < nbIterations; iterationI++)
+    {
+        std::cout << "Iteration: " << (int)iterationI << std::endl;
+
+        randT->SetAttribute("Max", DoubleValue(600));
+
+        NodeContainer bleNodes;
+        bleNodes.Create(nNodes);
+
+        // Create mobility
+        MobilityHelper mobility;
+        Ptr<ListPositionAllocator> nodePositionList = CreateObject<ListPositionAllocator>();
+        for (uint32_t nodePositionsAssigned = 0; nodePositionsAssigned < nNodes;
+             nodePositionsAssigned++)
+        {
+            double x, y;
+            x = randT->GetInteger(0, length);
+            y = randT->GetInteger(0, length);
+            NS_LOG(LOG_INFO, "x = " << x << " y = " << y);
+            nodePositionList->Add(Vector(x, y, 1.0));
+        }
+        mobility.SetPositionAllocator(nodePositionList);
+        if (dynamic)
+            mobility.SetMobilityModel("ns3::RandomWalk2DMobilityModel");
+        else
+            mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
+        mobility.Install(bleNodes);
+
+        // Create the nodes
+        NetDeviceContainer pDevice;
+        helper.SetGapAttribute("GapRole",
+                               EnumValue(BleGap::PERIPHERAL),
+                               "DiscoveryMode",
+                               EnumValue(BleGap::GENERAL_DISCOVERABLE_MODE),
+                               "ConnectionMode",
+                               EnumValue(BleGap::UNDIRECTED_CONNECTABLE_MODE));
+        pDevice = helper.Install(bleNodes.Get(0));
+        NetDeviceContainer bleNetDevices = pDevice;
+
+        NetDeviceContainer cDevice;
+        helper.SetGapAttribute("GapRole", EnumValue(BleGap::CENTRAL));
+        cDevice = helper.Install(bleNodes.Get(1));
+        bleNetDevices.Add(cDevice);
+
+        // Create links between the nodes
+        // helper.CreateAllLinks (bleNetDevices, scheduled, nbConnInterval);
+
+        // ApplicationContainer apps = helper.GenerateBroadcastTraffic(randT,
+        //                                                             bleNodes,
+        //                                                             pktsize,
+        //                                                             0,
+        //                                                             packetSendDuration,
+        //                                                             interval);
+
+        // Tracing
+        helper.EnablePcap("ble-connection", bleNetDevices);
+        Simulator::Stop(Seconds(duration));
+        Simulator::Run();
+
+        Simulator::Destroy();
+    }
+
+    return 0;
+}

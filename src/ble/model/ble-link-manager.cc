@@ -473,11 +473,13 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
         GetQueue()->Dequeue();
 
         Simulator::ScheduleNow(&BleLinkManager::PrepareTxWindow, this);
+        m_connSetupPeripheral(m_peerAddress);
         m_bbManager->SetActiveLinkManager(nullptr);
     }
     else if (m_state == MASTER)
     {
         Simulator::ScheduleNow(&BleLinkManager::PrepareTxWindow, this);
+        m_connSetupCentral(m_peerAddress);
         m_bbManager->SetActiveLinkManager(nullptr);
     }
     else
@@ -1167,4 +1169,17 @@ BleLinkManager::ChannelSelectionAlgorithm1()
     m_bbManager->GetPhy()->SetChannelIndex(m_dataChannelIndex);
     NS_LOG_INFO(this << " Current Channel Index = " << int(m_dataChannelIndex));
 }
+
+void 
+BleLinkManager::SetCentralConnSetupCallback(Callback<void, Mac48Address> cb)
+{
+    m_connSetupCentral = cb;
+}
+
+void 
+BleLinkManager::SetPeripheralConnSetupCallback(Callback<void, Mac48Address> cb)
+{
+    m_connSetupPeripheral = cb;
+}
+
 } // namespace ns3

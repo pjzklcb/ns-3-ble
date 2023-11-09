@@ -49,6 +49,7 @@ class BleQueueDiscItem;
 class BleChannel;
 class SpectrumErrorModel;
 class BleGap;
+class BleL2cap;
 class BleBBManager;
 class BleLinkManager;
 class BleLinkController;
@@ -92,6 +93,10 @@ class BleNetDevice : public NetDevice
      */
     void SetGap(Ptr<BleGap> gap);
     /**
+     * \param l2cap the L2CAP to use.
+     */
+    void SetL2cap(Ptr<BleL2cap> l2cap);
+    /**
      * \param bbManager the BaseBand manager to use.
      */
     void SetBBManager(Ptr<BleBBManager> bbManager);
@@ -112,6 +117,10 @@ class BleNetDevice : public NetDevice
      * \return the generic access profile we are currently using.
      */
     Ptr<BleGap> GetGap() const;
+    /**
+     * \return the L2CAP we are currently using.
+     */
+    Ptr<BleL2cap> GetL2cap() const;
     /**
      * \return the BaseBand manager we are currently using.
      */
@@ -181,6 +190,17 @@ class BleNetDevice : public NetDevice
     void DoInitialize() override;
 
     /**
+     * Receive a packet from the lower layer and pass the
+     * packet up the stack.
+     *
+     * \param packet the packet to forward up
+     * \param from the source address
+     * \param to the destination address
+     */
+    void ForwardUp(Ptr<const Packet> packet, Mac48Address from, Mac48Address to);
+
+  private:
+    /**
      * Complete the configuration of this BLE device by
      * connecting all lower components (e.g. BBManager, LinkController) together.
      */
@@ -195,6 +215,7 @@ class BleNetDevice : public NetDevice
 
     Ptr<BlePhy> m_phy;                       //!< physical layer of this device associated objects
     Ptr<BleGap> m_gap;                       //!< generic access profile associated to this device
+    Ptr<BleL2cap> m_l2cap;                   //!< L2CAP associated to this device
     Ptr<BleBBManager> m_bbManager;           //!< the BaseBand manager associated to this device
     Ptr<BleLinkController> m_linkController; //!< the link controller associated to this device
     bool m_configComplete;                   //!< configuration complete
@@ -215,8 +236,8 @@ class BleNetDevice : public NetDevice
      * List of callbacks to fire if the link changes state (up or down).
      */
     TracedCallback<> m_linkChangeCallbacks;
-    NetDevice::ReceiveCallback m_rxCallback;
-    NetDevice::PromiscReceiveCallback m_promiscRxCallback;
+    NetDevice::ReceiveCallback m_forwardUp;        //!< forward up callback
+    NetDevice::PromiscReceiveCallback m_promiscRx; //!< promiscuous receive callback
 };
 
 } // namespace ns3

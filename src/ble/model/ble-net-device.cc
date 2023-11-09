@@ -19,8 +19,9 @@
 
 #include "ble-net-device.h"
 
-#include "ble-gap.h"
 #include "ble-bb-manager.h"
+#include "ble-gap.h"
+#include "ble-l2cap.h"
 #include "ble-link-controller.h"
 #include "ble-link-manager.h"
 
@@ -137,6 +138,11 @@ BleNetDevice::DoDispose()
         m_gap->Dispose();
         m_gap = nullptr;
     }
+    if (m_l2cap)
+    {
+        m_l2cap->Dispose();
+        m_l2cap = nullptr;
+    }
     if (m_bbManager)
     {
         m_bbManager->Dispose();
@@ -152,15 +158,7 @@ BleNetDevice::DoDispose()
         m_phy->Dispose();
         m_phy = nullptr;
     }
-    m_rxCallback =
-        MakeNullCallback<bool, Ptr<NetDevice>, Ptr<const Packet>, uint16_t, const Address&>();
-    m_promiscRxCallback = MakeNullCallback<bool,
-                                           Ptr<NetDevice>,
-                                           Ptr<const Packet>,
-                                           uint16_t,
-                                           const Address&,
-                                           const Address&,
-                                           PacketType>();
+
     NetDevice::DoDispose();
 }
 
@@ -185,13 +183,18 @@ BleNetDevice::DoInitialize()
     {
         m_gap->Initialize();
     }
+    if (m_l2cap)
+    {
+        m_l2cap->Initialize();
+    }
     NetDevice::DoInitialize();
 }
 
 void
 BleNetDevice::CompleteConfig()
 {
-    if (!m_phy || !m_gap || !m_bbManager || !m_linkController || !m_node || m_configComplete)
+    if (!m_phy || !m_gap || !m_l2cap || !m_bbManager || !m_linkController || !m_node ||
+        m_configComplete)
     {
         return;
     }
@@ -202,6 +205,9 @@ BleNetDevice::CompleteConfig()
     m_bbManager->SetGap(m_gap);
     m_gap->SetNetDevice(this);
     m_gap->SetBBManager(m_bbManager);
+    m_l2cap->SetNetDevice(this);
+    m_l2cap->SetBBManager(m_bbManager);
+    m_l2cap->SetForwardUpCallback(MakeCallback(&BleNetDevice::ForwardUp, this));
 
     Ptr<DropTailQueue<BleQueueDiscItem>> packetQueue = Create<DropTailQueue<BleQueueDiscItem>>();
     packetQueue->SetMaxSize(QueueSize(QUEUE_SIZE_PACKETS));
@@ -230,6 +236,14 @@ BleNetDevice::SetGap(Ptr<BleGap> gap)
 {
     NS_LOG_FUNCTION(this << gap);
     m_gap = gap;
+    CompleteConfig();
+}
+
+void 
+BleNetDevice::SetL2cap(Ptr<BleL2cap> l2cap)
+{
+    NS_LOG_FUNCTION(this << l2cap);
+    m_l2cap = l2cap;
     CompleteConfig();
 }
 
@@ -264,6 +278,12 @@ Ptr<BleGap>
 BleNetDevice::GetGap() const
 {
     return m_gap;
+}
+
+Ptr<BleL2cap>
+BleNetDevice::GetL2cap() const
+{
+    return m_l2cap;
 }
 
 Ptr<BleBBManager>
@@ -414,15 +434,22 @@ BleNetDevice::AddLinkChangeCallback(Callback<void> cb)
 void
 BleNetDevice::SetReceiveCallback(NetDevice::ReceiveCallback cb)
 {
-    NS_LOG_FUNCTION(this << &cb);
-    m_rxCallback = cb;
+    m_forwardUp = cb;
+}
+
+void
+BleNetDevice::ForwardUp(Ptr<const Packet> packet, Mac48Address from, Mac48Address to)
+{
+    NS_LOG_FUNCTION(this << packet << from << to);
+
+    m_forwardUp(this, packet, 0, from);
 }
 
 void
 BleNetDevice::SetPromiscReceiveCallback(NetDevice::PromiscReceiveCallback cb)
 {
     NS_LOG_FUNCTION(this << &cb);
-    m_promiscRxCallback = cb;
+    m_promiscRx = cb;
 }
 
 bool
