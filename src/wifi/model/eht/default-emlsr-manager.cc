@@ -23,6 +23,7 @@
 #include "ns3/channel-access-manager.h"
 #include "ns3/log.h"
 #include "ns3/wifi-mpdu.h"
+#include "ns3/wifi-net-device.h"
 #include "ns3/wifi-phy.h"
 
 namespace ns3
@@ -42,7 +43,10 @@ DefaultEmlsrManager::GetTypeId()
             .AddConstructor<DefaultEmlsrManager>()
             .AddAttribute("SwitchAuxPhy",
                           "Whether Aux PHY should switch channel to operate on the link on which "
-                          "the Main PHY was operating before moving to the link of the Aux PHY.",
+                          "the Main PHY was operating before moving to the link of the Aux PHY. "
+                          "Note that, if the Aux PHY does not switch channel, the main PHY will "
+                          "switch back to its previous link once the TXOP terminates (otherwise, "
+                          "no PHY will be listening on that EMLSR link).",
                           BooleanValue(true),
                           MakeBooleanAccessor(&DefaultEmlsrManager::m_switchAuxPhy),
                           MakeBooleanChecker());
@@ -96,23 +100,43 @@ DefaultEmlsrManager::NotifyMainPhySwitch(uint8_t currLinkId, uint8_t nextLinkId)
 
     if (!m_switchAuxPhy)
     {
-        return; // nothing to do
+        // record that the main PHY will have to switch back to its current link
+        m_linkIdForMainPhyAfterTxop = currLinkId;
+        m_auxPhyToReconnect = GetStaMac()->GetWifiPhy(nextLinkId);
+        return;
     }
 
     // switch channel on Aux PHY so that it operates on the link on which the main PHY was operating
-    auto auxPhy = GetStaMac()->GetWifiPhy(nextLinkId);
+    SwitchAuxPhy(nextLinkId, currLinkId);
+}
 
-    auto newAuxPhyChannel = GetChannelForAuxPhy(currLinkId);
+void
+DefaultEmlsrManager::DoNotifyIcfReceived(uint8_t linkId)
+{
+    NS_LOG_FUNCTION(this << linkId);
+}
 
-    NS_LOG_DEBUG("Aux PHY (" << auxPhy << ") is about to switch to " << newAuxPhyChannel
-                             << " to operate on link " << +currLinkId);
+void
+DefaultEmlsrManager::DoNotifyUlTxopStart(uint8_t linkId)
+{
+    NS_LOG_FUNCTION(this << linkId);
+}
 
-    GetStaMac()
-        ->GetChannelAccessManager(nextLinkId)
-        ->NotifySwitchingEmlsrLink(auxPhy, newAuxPhyChannel, currLinkId);
+void
+DefaultEmlsrManager::DoNotifyTxopEnd(uint8_t linkId)
+{
+    NS_LOG_FUNCTION(this << linkId);
 
-    void (WifiPhy::*fp)(const WifiPhyOperatingChannel&) = &WifiPhy::SetOperatingChannel;
-    Simulator::ScheduleNow(fp, auxPhy, newAuxPhyChannel);
+    // switch main PHY to the previous link, if needed
+    if (m_linkIdForMainPhyAfterTxop && linkId != m_linkIdForMainPhyAfterTxop)
+    {
+        auto phy = m_auxPhyToReconnect;
+        SwitchMainPhy(*m_linkIdForMainPhyAfterTxop, false);
+        // Reconnect the aux PHY to its original link
+        Simulator::ScheduleNow(&StaWifiMac::NotifySwitchingEmlsrLink, GetStaMac(), phy, linkId);
+        SetCcaEdThresholdOnLinkSwitch(phy, linkId);
+    }
+    m_linkIdForMainPhyAfterTxop.reset();
 }
 
 } // namespace ns3

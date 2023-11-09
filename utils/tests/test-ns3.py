@@ -43,9 +43,13 @@ os.chdir(ns3_path)
 
 # Cmake commands
 num_threads = max(1, os.cpu_count() - 1)
-cmake_build_project_command = "cmake --build . -j".format(ns3_path=ns3_path)
-cmake_build_target_command = partial("cmake --build . -j {jobs} --target {target}".format,
-                                     jobs=num_threads
+cmake_build_project_command = "cmake --build {cmake_cache} -j".format(
+    ns3_path=ns3_path,
+    cmake_cache=os.path.abspath(os.path.join(ns3_path, "cmake-cache"))
+)
+cmake_build_target_command = partial("cmake --build {cmake_cache} -j {jobs} --target {target}".format,
+                                     jobs=num_threads,
+                                     cmake_cache=os.path.abspath(os.path.join(ns3_path, "cmake-cache"))
                                      )
 win32 = sys.platform == "win32"
 platform_makefiles = "MinGW Makefiles" if win32 else "Unix Makefiles"
@@ -1253,14 +1257,13 @@ class NS3ConfigureTestCase(NS3BaseTestCase):
             else:
                 self.assertEqual(return_code, 1)
 
-        # Now test them in CMake 3.10
         run_ns3("clean")
-        with DockerContainerManager(self, "ubuntu:18.04") as container:
+        with DockerContainerManager(self, "ubuntu:20.04") as container:
             container.execute("apt-get update")
-            container.execute("apt-get install -y python3 cmake g++-8 ninja-build")
+            container.execute("apt-get install -y python3 cmake g++ ninja-build")
             try:
                 container.execute(
-                    "./ns3 configure --enable-modules=core,network,internet -- -DCMAKE_CXX_COMPILER=/usr/bin/g++-8")
+                    "./ns3 configure --enable-modules=core,network,internet -- -DCMAKE_CXX_COMPILER=/usr/bin/g++")
             except DockerException as e:
                 self.fail()
             for path in test_files:
@@ -1280,12 +1283,13 @@ class NS3ConfigureTestCase(NS3BaseTestCase):
                 continue
             filename = os.path.basename(path).replace(".cc", "")
             executable_absolute_path = os.path.dirname(os.path.join(ns3_path, "build", path))
-            executable_name = list(filter(lambda x: filename in x,
-                                          os.listdir(executable_absolute_path)
-                                          )
-                                   )[0]
+            if os.path.exists(executable_absolute_path):
+                executable_name = list(filter(lambda x: filename in x,
+                                              os.listdir(executable_absolute_path)
+                                              )
+                                       )[0]
 
-            os.remove(os.path.join(executable_absolute_path, executable_name))
+                os.remove(os.path.join(executable_absolute_path, executable_name))
             if not os.listdir(os.path.dirname(path)):
                 os.rmdir(os.path.dirname(source_absolute_path))
 
@@ -1823,17 +1827,6 @@ class NS3ConfigureTestCase(NS3BaseTestCase):
         """
 
         run_ns3("clean")
-        # Ubuntu 18.04 ships with:
-        # - cmake 3.10: does not support PCH
-        # - ccache 3.4: incompatible with pch
-        with DockerContainerManager(self, "ubuntu:18.04") as container:
-            container.execute("apt-get update")
-            container.execute("apt-get install -y python3 cmake ccache clang-10")
-            try:
-                container.execute("./ns3 configure -- -DCMAKE_CXX_COMPILER=/usr/bin/clang++-10")
-            except DockerException as e:
-                self.assertIn("does not support precompiled headers", e.stderr)
-        run_ns3("clean")
 
         # Ubuntu 20.04 ships with:
         # - cmake 3.16: does support PCH
@@ -2155,9 +2148,9 @@ class NS3BuildBaseTestCase(NS3BaseTestCase):
             # Test the multiple ways of importing ns-3 libraries
             for import_method in ns3_import_methods:
                 test_cmake_project = """
-                                     cmake_minimum_required(VERSION 3.10..3.10)
+                                     cmake_minimum_required(VERSION 3.12..3.12)
                                      project(ns3_consumer CXX)
-                                     set(CMAKE_CXX_STANDARD 17)
+                                     set(CMAKE_CXX_STANDARD 20)
                                      set(CMAKE_CXX_STANDARD_REQUIRED ON)
                                      add_executable(test main.cpp)
                                      """ + import_method
@@ -2381,7 +2374,7 @@ class NS3BuildBaseTestCase(NS3BaseTestCase):
             self.skipTest("Missing git")
 
         destination_contrib = os.path.join(ns3_path, "contrib/test-contrib-dependency")
-        destination_src = os.path.join(ns3_path, "src/test-src-dependant-on-contrib")
+        destination_src = os.path.join(ns3_path, "src/test-src-dependent-on-contrib")
         # Remove pre-existing directories
         if os.path.exists(destination_contrib):
             shutil.rmtree(destination_contrib)
@@ -2391,7 +2384,7 @@ class NS3BuildBaseTestCase(NS3BaseTestCase):
         # Always use a fresh copy
         shutil.copytree(os.path.join(ns3_path, "build-support/test-files/test-contrib-dependency"),
                         destination_contrib)
-        shutil.copytree(os.path.join(ns3_path, "build-support/test-files/test-src-dependant-on-contrib"),
+        shutil.copytree(os.path.join(ns3_path, "build-support/test-files/test-src-dependent-on-contrib"),
                         destination_src)
 
         # Then configure
@@ -2829,6 +2822,9 @@ class NS3ExpectedUseTestCase(NS3BaseTestCase):
         if shutil.which("lldb") is None:
             self.skipTest("Missing lldb")
 
+        return_code, stdout, stderr = run_ns3("build scratch-simulator")
+        self.assertEqual(return_code, 0)
+
         return_code, stdout, stderr = run_ns3("run scratch-simulator --lldb --verbose --no-build")
         self.assertEqual(return_code, 0)
         self.assertIn("scratch-simulator", stdout)
@@ -2964,6 +2960,7 @@ class NS3QualityControlTestCase(unittest.TestCase):
                             "https://www.nsnam.org/releases/ns-3-x",
                             "https://www.nsnam.org/releases/ns-allinone-3.(x-1",
                             "https://www.nsnam.org/releases/ns-allinone-3.x.tar.bz2",
+                            "https://ns-buildmaster.ee.washington.edu:8010/",
                             # split due to command-line formatting
                             "https://cmake.org/cmake/help/latest/manual/cmake-",
                             "http://www.ieeeghn.org/wiki/index.php/First-Hand:Digital_Television:_The_",
@@ -2977,6 +2974,11 @@ class NS3QualityControlTestCase(unittest.TestCase):
                             # historical links
                             "http://www.research.att.com/info/kpv/",
                             "http://www.research.att.com/~gsf/",
+                            "http://nsnam.isi.edu/nsnam/index.php/Contributed_Code",
+                            "http://scan5.coverity.com/cgi-bin/upload.py",
+                            # terminal output
+                            "https://github.com/Kitware/CMake/releases/download/v3.27.1/cmake-3.27.1-linux-x86_64.tar.gz-",
+                            "http://mirrors.kernel.org/fedora/releases/11/Everything/i386/os/Packages/",
                             }
 
         # Scan for all URLs in all files we can parse
