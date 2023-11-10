@@ -21,9 +21,6 @@
 #define BLE_GAP_H
 
 #include "ble-bb-manager.h"
-#include "ble-link-manager.h"
-#include "ble-phy.h"
-#include "constants.h"
 #include "ll-control-header.h"
 
 #include "ns3/ble-access-address.h"
@@ -38,8 +35,6 @@
 
 namespace ns3
 {
-
-class BleLinkController;
 class BleBBManager;
 class BleNetDevice;
 

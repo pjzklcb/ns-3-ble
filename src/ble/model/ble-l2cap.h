@@ -21,8 +21,7 @@
 #define BLE_L2CAP_H
 
 #include "ble-bb-manager.h"
-#include "constants.h"
-#include "ll-control-header.h"
+#include "l2cap-header.h"
 
 #include "ns3/callback.h"
 #include "ns3/object.h"

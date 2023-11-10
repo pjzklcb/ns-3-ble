@@ -158,6 +158,9 @@ BleL2cap::SendData()
         Ptr<Packet> packet = item->GetPacket();
         Mac48Address dest = Mac48Address::ConvertFrom(item->GetAddress());
         
+        L2capHeader header;
+        header.SetLength(packet->GetSize());
+        packet->AddHeader(header);
         m_bbManager->SendPacket(packet, dest);
     } // Queue was not empty
     NS_LOG_INFO("Queue is empty");
@@ -167,7 +170,10 @@ void
 BleL2cap::ReceiveData(Ptr<Packet> packet, Mac48Address from)
 {
     NS_LOG_FUNCTION(this);
-    m_forwardUp(packet, from, GetAddress());
+    Ptr<Packet> copy = packet->Copy();
+    L2capHeader header;
+    copy->RemoveHeader(header);
+    m_forwardUp(copy, from, GetAddress());
 }
 
 } // namespace ns3

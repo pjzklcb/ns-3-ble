@@ -15,6 +15,7 @@ set(source_files
     model/ble-queue-disc-item.cc
     model/adv-header.cc
     model/ll-control-header.cc
+    model/l2cap-header.cc
     model/ble-gap.cc
     model/ble-l2cap.cc
     helper/ble-helper.cc
@@ -38,6 +39,7 @@ set(header_files
     model/ble-queue-disc-item.h
     model/adv-header.h
     model/ll-control-header.h
+    model/l2cap-header.h
     model/ble-gap.h
     model/ble-l2cap.h
     helper/ble-helper.h
