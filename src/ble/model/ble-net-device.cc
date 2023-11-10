@@ -478,7 +478,7 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
     // If the device is idle, transmission starts immediately. Otherwise,
     // the transmission will be started by NotifyTransmissionEnd
     NS_LOG_LOGIC("Enqueueing new packet of length " << packet->GetSize());
-    Simulator::ScheduleNow(&BleL2cap::SendData, GetL2cap(), packet);
+    Simulator::ScheduleNow(&BleL2cap::SendData, GetL2cap());
 
     Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, dest);
     NS_LOG_INFO("Max size of queue = " << m_queue->GetMaxSize());

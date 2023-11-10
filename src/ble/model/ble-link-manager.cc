@@ -912,9 +912,6 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
     NS_LOG_FUNCTION(this << pdu);
     NS_ASSERT(IsConnected());
 
-    // Cancel TX Window and listen channel
-    m_txWindowStart.Cancel();
-    m_txWindowEnd.Cancel();
     m_rxEnd.Cancel();
 
     // Receive Data PDU
@@ -963,9 +960,12 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
     if (!m_connEstablished)
     {
         m_connEstablished = true;
-        // Schedule the next connection event 
-        Time nextConnEvent = GetAnchorPoint() + m_associatedLink->GetConnInterval() -
-                             Simulator::Now();
+        // Cancel TX Window 
+        m_txWindowStart.Cancel();
+        m_txWindowEnd.Cancel();
+        // Schedule the next connection event
+        Time nextConnEvent =
+            GetAnchorPoint() + m_associatedLink->GetConnInterval() - Simulator::Now();
         if (m_state == SLAVE)
         {
             // Start listen early as Peripheral

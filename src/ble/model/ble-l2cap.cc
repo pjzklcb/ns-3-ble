@@ -148,7 +148,7 @@ BleL2cap::ForwardUp(Ptr<const Packet> packet, Mac48Address from, Mac48Address to
 }
 
 void
-BleL2cap::SendData(Ptr<Packet> packet)
+BleL2cap::SendData()
 {
     NS_LOG_FUNCTION(this);
     while (!m_netDevice->GetQueue()->IsEmpty())

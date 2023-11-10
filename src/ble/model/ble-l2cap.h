@@ -98,10 +98,8 @@ class BleL2cap : public Object
     /**
      * Checks if there is a new item in the net device queue, add L2CAP header and forwards to the
      * baseband manager.
-     *
-     * \param packet the packet from the upper layer
      */
-    void SendData(Ptr<Packet> packet);
+    void SendData();
     /**
      * Parse the L2CAP PDUs and forward up to the upper layers.
      *

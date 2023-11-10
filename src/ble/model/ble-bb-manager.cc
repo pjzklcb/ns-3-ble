@@ -392,13 +392,13 @@ BleBBManager::SendPacket(Ptr<Packet> packet, Mac48Address dest)
         return;
     }
     BleAccessAddress accessAddress = GetAccessAddress(dest);
-    Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
+    Ptr<BleLinkManager> lm = GetLinkManager(accessAddress);
 
     // Set LLID of the Data PDU
     BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
     header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
     packet->AddHeader(header);
-    activeLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
+    lm->GetQueue()->Enqueue(Create<QueueItem>(packet));
 }
 
 void
@@ -618,7 +618,11 @@ BleBBManager::HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduL
     NS_LOG_FUNCTION(this << llid);
 
     Ptr<BleLinkManager> lm = GetActiveLinkManager();
-    if (llid == BleLinkLayerHeader::LL_CONTROL_PDU)
+    if (llid == BleLinkLayerHeader::LL_DATA_PDU_START)
+    {
+        m_l2cap->ReceiveData(payload, lm->GetPeerAddress());
+    }
+    else if (llid == BleLinkLayerHeader::LL_CONTROL_PDU)
     {
         LLTerminateIndHeader LLTerminateInd;
         payload->PeekHeader(LLTerminateInd);
