@@ -203,6 +203,7 @@ BleNetDevice::CompleteConfig()
     m_linkController->SetPhy(m_phy);
     m_bbManager->SetNetDevice(this);
     m_bbManager->SetGap(m_gap);
+    m_bbManager->SetL2cap(m_l2cap);
     m_gap->SetNetDevice(this);
     m_gap->SetBBManager(m_bbManager);
     m_l2cap->SetNetDevice(this);
@@ -477,7 +478,7 @@ BleNetDevice::SendFrom(Ptr<Packet> packet,
     // If the device is idle, transmission starts immediately. Otherwise,
     // the transmission will be started by NotifyTransmissionEnd
     NS_LOG_LOGIC("Enqueueing new packet of length " << packet->GetSize());
-    Simulator::ScheduleNow(&BleBBManager::TryAgain, GetBBManager());
+    Simulator::ScheduleNow(&BleL2cap::SendData, GetL2cap(), packet);
 
     Ptr<BleQueueDiscItem> item = Create<BleQueueDiscItem>(packet, dest);
     NS_LOG_INFO("Max size of queue = " << m_queue->GetMaxSize());

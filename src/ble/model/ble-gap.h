@@ -317,7 +317,6 @@ class BleGap : public Object
     Ptr<Packet> GenerateLLControl(BleLLControlOpcode opCode);
 
     Ptr<BleNetDevice> m_netDevice; //!< net device of the baseband manager
-    Mac48Address m_address;        //!< MAC Address of the device
     Ptr<BleBBManager> m_bbManager; //!< The LinkManagers list of the device
 
     /// Operation Modes and Procedures

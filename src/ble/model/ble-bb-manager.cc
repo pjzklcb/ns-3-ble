@@ -21,6 +21,7 @@
 
 #include "adv-header.h"
 #include "ble-gap.h"
+#include "ble-l2cap.h"
 #include "ble-link-controller.h"
 #include "ble-net-device.h"
 #include "ll-control-header.h"
@@ -141,6 +142,13 @@ BleBBManager::SetGap(Ptr<BleGap> gap)
 }
 
 void
+BleBBManager::SetL2cap(Ptr<BleL2cap> l2cap)
+{
+    NS_LOG_FUNCTION(this << l2cap);
+    m_l2cap = l2cap;
+}
+
+void
 BleBBManager::SetAddress(Mac48Address address)
 {
     m_address = address;
@@ -156,6 +164,12 @@ Ptr<BleGap>
 BleBBManager::GetGap() const
 {
     return m_gap;
+}
+
+Ptr<BleL2cap>
+BleBBManager::GetL2cap() const
+{
+    return m_l2cap;
 }
 
 Mac48Address
@@ -368,36 +382,23 @@ BleBBManager::CountLinks() const
 }
 
 void
-BleBBManager::TryAgain()
-{
-    SendPacket();
-}
-
-void
-BleBBManager::SendPacket()
+BleBBManager::SendPacket(Ptr<Packet> packet, Mac48Address dest)
 {
     NS_LOG_FUNCTION(this);
-    while (!m_netDevice->GetQueue()->IsEmpty())
-    {
-        NS_LOG_INFO("Queue is not empty");
-        Ptr<BleQueueDiscItem> item = m_netDevice->GetQueue()->Dequeue();
-        Ptr<Packet> packet = item->GetPacket();
-        Mac48Address dest = Mac48Address::ConvertFrom(item->GetAddress());
-        if (!LinkExists(dest))
-        {
-            NS_LOG_ERROR(" No link exists to destination address " << dest);
-            return;
-        }
-        BleAccessAddress accessAddress = GetAccessAddress(dest);
-        Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
 
-        // Set LLID of the Data PDU
-        BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
-        header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
-        packet->AddHeader(header);
-        activeLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
-    } // Queue was not empty
-    NS_LOG_INFO("Queue is empty");
+    if (!LinkExists(dest))
+    {
+        NS_LOG_ERROR(" No link exists to destination address " << dest);
+        return;
+    }
+    BleAccessAddress accessAddress = GetAccessAddress(dest);
+    Ptr<BleLinkManager> activeLinkManager = GetLinkManager(accessAddress);
+
+    // Set LLID of the Data PDU
+    BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
+    header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
+    packet->AddHeader(header);
+    activeLinkManager->GetQueue()->Enqueue(Create<QueueItem>(packet));
 }
 
 void
@@ -623,6 +624,42 @@ BleBBManager::HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduL
         payload->PeekHeader(LLTerminateInd);
         lm->SetTerminateTimer(true);
         // m_terminateTrace(LLTerminateInd.GetErrorCode());
+    }
+}
+
+void
+BleBBManager::SetCentralConnSetupCallback(Callback<void, Mac48Address> cb)
+{
+    NS_LOG_FUNCTION(this);
+
+    m_connSetupCentral = cb;
+}
+
+void
+BleBBManager::SetPeripheralConnSetupCallback(Callback<void, Mac48Address> cb)
+{
+    NS_LOG_FUNCTION(this);
+
+    m_connSetupPeripheral = cb;
+}
+
+void
+BleBBManager::NotifyConnSetupAsCentral(Mac48Address address)
+{
+    NS_LOG_FUNCTION(this << address);
+    if (!m_connSetupCentral.IsNull())
+    {
+        m_connSetupCentral(address);
+    }
+}
+
+void
+BleBBManager::NotifyConnSetupAsPeripheral(Mac48Address address)
+{
+    NS_LOG_FUNCTION(this << address);
+    if (!m_connSetupPeripheral.IsNull())
+    {
+        m_connSetupPeripheral(address);
     }
 }
 

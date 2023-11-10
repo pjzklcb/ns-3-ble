@@ -45,6 +45,7 @@ class BleLinkController;
 class BleLink;
 class BleNetDevice;
 class BleGap;
+class BleL2cap;
 
 /**
  * \ingroup ble
@@ -95,6 +96,10 @@ class BleBBManager : public Object
      */
     void SetGap(Ptr<BleGap> gap);
     /**
+     * \param l2cap the L2CAP to use.
+     */
+    void SetL2cap(Ptr<BleL2cap> l2cap);
+    /**
      * \param address the MAC address of the device.
      */
     void SetAddress(Mac48Address address);
@@ -107,6 +112,10 @@ class BleBBManager : public Object
      * \return the generic access profile we are currently using.
      */
     Ptr<BleGap> GetGap() const;
+    /**
+     * \return the L2CAP we are currently using.
+     */
+    Ptr<BleL2cap> GetL2cap() const;
     /**
      * \return the MAC address of the device.
      */
@@ -211,14 +220,12 @@ class BleBBManager : public Object
     Ptr<BleLinkManager> GetLinkManager(BleAccessAddress address) const;
 
     /**
-     * Checks if there is a new item in the net device queue and forwards this item to the right
-     * LinkManager's queue.
+     * Add LL header to the L2CAP PDU and forwards the packet to the right LinkManager's queue.
+     *
+     * \param packet the L2CAP PDU wait to be transmitted
+     * \param dest the destination MAC address
      */
-    void SendPacket();
-    /**
-     * Resend the last packet.
-     */
-    void TryAgain();
+    void SendPacket(Ptr<Packet> packet, Mac48Address dest);
 
     /**
      * The link manager that has control over the phy device at the moment.
@@ -262,6 +269,28 @@ class BleBBManager : public Object
      * \param llid the LLID of the data PDU
      */
     void HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduLlid llid);
+
+    /**
+     * Set the callback when the Central setup a connection.
+     */
+    void SetCentralConnSetupCallback(Callback<void, Mac48Address> cb);
+    /**
+     * Set the callback when the Peripheral setup a connection.
+     */
+    void SetPeripheralConnSetupCallback(Callback<void, Mac48Address> cb);
+
+    /**
+     * Notify connection is setup as Central.
+     *
+     * \param address the Peripheral's address
+     */
+    void NotifyConnSetupAsCentral(Mac48Address address);
+    /**
+     * Notify connection is setup as Peripheral.
+     *
+     * \param address the Central's address
+     */
+    void NotifyConnSetupAsPeripheral(Mac48Address address);
 
     /**
      * Assign a fixed random variable stream number to the random variables
@@ -308,6 +337,7 @@ class BleBBManager : public Object
 
     Ptr<BleNetDevice> m_netDevice; //!< net device of the baseband manager
     Ptr<BleGap> m_gap;             //!< generic access profile associated to this device
+    Ptr<BleL2cap> m_l2cap;         //!< L2CAP associated to this device
     Mac48Address m_address;        //!< MAC Address of the device
     std::list<Ptr<BleLinkManager>> m_linkManagers;         //!< The LinkManagers list of the device
     std::map<Mac48Address, BleAccessAddress> m_addressMap; //!< address map of P2P links
@@ -320,6 +350,10 @@ class BleBBManager : public Object
     bool m_activeScanning;                 //!< active scanning
     Ptr<RandomVariableStream> m_scanDelay; //!< RandomVariable used to randomize the time of the
                                            //!< first Scan Request on each channel
+
+    /// Callbacks
+    Callback<void, Mac48Address> m_connSetupCentral;    //!< Connection setup as Central callback
+    Callback<void, Mac48Address> m_connSetupPeripheral; //!< Connection setup as Peripheral callback
 };
 
 } // namespace ns3

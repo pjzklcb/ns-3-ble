@@ -55,36 +55,11 @@ class RandomVariableStream;
 class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
 {
   public:
-    /**
-     * \brief Generate constant traffic from dev
-     */
-    // ApplicationContainer GenerateTraffic(Ptr<RandomVariableStream> var,
-    //                                      NodeContainer nodes,
-    //                                      int packet_size,
-    //                                      double start,
-    //                                      double duration,
-    //                                      double interval);
-    // Ptr<Application> GenerateTraffic(Ptr<RandomVariableStream> var,
-    //                                  Ptr<Node> node,
-    //                                  int packet_size,
-    //                                  double start,
-    //                                  double duration,
-    //                                  double interval,
-    //                                  Ptr<Node> destination);
-
-    ApplicationContainer GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
-                                                  NodeContainer nodes,
-                                                  int packet_size,
-                                                  double start,
-                                                  double duration,
-                                                  double interval);
-    Ptr<Application> GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
-                                              Ptr<Node> node,
-                                              int packet_size,
-                                              double start,
-                                              double duration,
-                                              double interval,
-                                              double offset);
+    ApplicationContainer GenerateBleTraffic(NodeContainer nodes, int packet_size, double interval);
+    Ptr<Application> GenerateBleTraffic(Ptr<Node> node,
+                                        int packet_size,
+                                        double interval,
+                                        double offset);
 
     /**
      * \brief Create a BLE helper in an empty state.
@@ -132,16 +107,16 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
 
     /**
      * Add callback functions to the trace source.
-     * 
+     *
      * \param traceSource the name of the trace source
      * \param callback the callback function
-    */
+     */
     void AddCallbacks(std::string traceSource, CallbackBase callback);
 
     /**
      * Helper to enable all Ble log components with one statement
      */
-    void EnableLogComponents();
+    static void EnableLogComponents();
 
     /**
      * Assign a fixed random variable stream number to the random variables
@@ -279,7 +254,7 @@ class BleHelper : public PcapHelperForDevice, public AsciiTraceHelperForDevice
 
     /**
      * Create all 40 channels for BLE
-    */
+     */
     void ConstructAllChannels();
 
     Ptr<SpectrumChannel> m_channel; //!< channel to be used for the devices

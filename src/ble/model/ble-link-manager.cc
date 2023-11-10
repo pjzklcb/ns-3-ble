@@ -473,13 +473,13 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
         GetQueue()->Dequeue();
 
         Simulator::ScheduleNow(&BleLinkManager::PrepareTxWindow, this);
-        m_connSetupPeripheral(m_peerAddress);
+        m_bbManager->NotifyConnSetupAsPeripheral(m_peerAddress);
         m_bbManager->SetActiveLinkManager(nullptr);
     }
     else if (m_state == MASTER)
     {
         Simulator::ScheduleNow(&BleLinkManager::PrepareTxWindow, this);
-        m_connSetupCentral(m_peerAddress);
+        m_bbManager->NotifyConnSetupAsCentral(m_peerAddress);
         m_bbManager->SetActiveLinkManager(nullptr);
     }
     else
@@ -962,17 +962,15 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
         if (GetMyLastMD() || GetPeerHasMoreData())
         {
             // Send another C->P packet in the current connection event
-            Simulator::Schedule(T_IFS,
-                                &BleLinkController::PrepareForReception,
-                                m_bbManager->GetLinkController(),
-                                this);
+            Simulator::Schedule(T_IFS, &BleLinkManager::SendDataPdu, this);
         }
         else
         {
             // Schedule the next connection event
             if (GetTerminateTimer())
             {
-                NS_LOG_INFO("Terminate the connection with device with address = " << m_peerAddress);
+                NS_LOG_INFO(
+                    "Terminate the connection with device with address = " << m_peerAddress);
                 DoTerminate();
                 return;
             }
@@ -1072,6 +1070,7 @@ BleLinkManager::StartTxWindow()
 {
     NS_LOG_FUNCTION(this);
 
+    m_firstTxWindowDone = true;
     // Schedule the next Tx Window in case the connection is not established in last window
     PrepareTxWindow();
 
@@ -1082,8 +1081,8 @@ BleLinkManager::StartTxWindow()
         return;
     }
 
-    NS_LOG_INFO("Start of a TX Window, my Role = " << m_expectedRole << ", my state = " << m_state
-                                                   << ", my link = " << m_associatedLink);
+    NS_LOG_INFO("Schedule end of the current TX Window, Role = " << m_expectedRole
+                                                                 << ", my state = " << m_state);
     // Schedule the end of the current window
     m_txWindowEnd = Simulator::Schedule(m_associatedLink->GetTxWindowSize(),
                                         &BleLinkManager::EndTxWindow,
@@ -1168,18 +1167,6 @@ BleLinkManager::ChannelSelectionAlgorithm1()
     // Make sure PHY listens / sends on this channel
     m_bbManager->GetPhy()->SetChannelIndex(m_dataChannelIndex);
     NS_LOG_INFO(this << " Current Channel Index = " << int(m_dataChannelIndex));
-}
-
-void 
-BleLinkManager::SetCentralConnSetupCallback(Callback<void, Mac48Address> cb)
-{
-    m_connSetupCentral = cb;
-}
-
-void 
-BleLinkManager::SetPeripheralConnSetupCallback(Callback<void, Mac48Address> cb)
-{
-    m_connSetupPeripheral = cb;
 }
 
 } // namespace ns3

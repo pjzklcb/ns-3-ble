@@ -22,6 +22,7 @@
 #include "ble-link-layer-header.h"
 #include "ble-net-device.h"
 
+#include "ns3/ble-access-address.h"
 #include "ns3/log.h"
 #include "ns3/node.h"
 #include "ns3/nstime.h"
@@ -32,7 +33,6 @@
 #include "ns3/socket-factory.h"
 #include "ns3/socket.h"
 #include "ns3/uinteger.h"
-#include "ns3/ble-access-address.h"
 
 namespace ns3
 {
@@ -68,19 +68,14 @@ BleApplication::GetTypeId(void)
                                           "Port number to be used",
                                           UintegerValue(0),
                                           MakeUintegerAccessor(&BleApplication::m_port),
-                                          MakeUintegerChecker<uint8_t>())
-                            .AddAttribute("Destination",
-                                          "Destination address",
-                                          Mac48AddressValue(Mac48Address()),
-                                          MakeMac48AddressAccessor(&BleApplication::m_destination),
-                                          MakeMac48AddressChecker());
+                                          MakeUintegerChecker<uint8_t>());
     return tid;
 }
 
 BleApplication::BleApplication()
     : m_senseEvent(EventId()),
       m_socket(nullptr)
-      
+
 {
     NS_LOG_FUNCTION(this);
 }
@@ -99,11 +94,18 @@ BleApplication::DoDispose()
         m_socket = nullptr;
     }
     Application::DoDispose();
+    m_senseEvent.Cancel();
 }
 
 void
 BleApplication::DoInitialize()
 {
+    Ptr<BleNetDevice> nd = DynamicCast<BleNetDevice>(m_device);
+    nd->GetBBManager()->SetCentralConnSetupCallback(
+        MakeCallback(&BleApplication::ConnectAsCentral, this));
+    nd->GetBBManager()->SetPeripheralConnSetupCallback(
+        MakeCallback(&BleApplication::ConnectAsPeripheral, this));
+
     Application::DoInitialize();
 }
 
@@ -118,20 +120,10 @@ BleApplication::StartApplication()
         StaticCast<PacketSocket>(m_socket)->SetNode(m_node);
         // We bind it directly to the netdevice
         m_socket->BindToNetDevice(m_device);
-        PacketSocketAddress addr;
-        addr.SetSingleDevice(false);
-        addr.SetProtocol(0);
-        addr.SetPhysicalAddress(m_destination);
-        m_socket->Bind(addr);
         m_socket->Listen();
-        m_socket->Connect(addr);
         m_socket->SetRecvCallback(MakeCallback(&BleApplication::HandleBle, this));
         m_socket->SetAllowBroadcast(true);
     }
-
-    // Start sensing as a sensor
-    NS_LOG_INFO(" Time Offset for this node = " << m_timeOffset);
-    m_senseEvent = Simulator::Schedule(m_timeOffset, &BleApplication::Sense, this);
 }
 
 void
@@ -148,12 +140,13 @@ BleApplication::HandleBle(Ptr<Socket> socket)
     Ptr<Packet> pkt;
     while (pkt = socket->Recv())
     {
-        Ptr<Packet> pack = pkt->Copy();
-        BleLinkLayerHeader header;
-        pack->PeekHeader(header);
-        PacketSocketAddress destination;
-        destination.SetProtocol(0);
-        destination.SetSingleDevice(false);
+        NS_LOG_INFO("Receive a packet!");
+        // Ptr<Packet> pack = pkt->Copy();
+        // BleLinkLayerHeader header;
+        // pack->PeekHeader(header);
+        // PacketSocketAddress destination;
+        // destination.SetProtocol(0);
+        // destination.SetSingleDevice(false);
         // destination.SetPhysicalAddress(header.GetDestAddr());
     }
 }
@@ -177,6 +170,46 @@ BleApplication::Sense()
 
     // Schedule a new event
     m_senseEvent = Simulator::Schedule(m_interPacketTime, &BleApplication::Sense, this);
+}
+
+void
+BleApplication::ConnectAsCentral(Mac48Address dest)
+{
+    NS_LOG_FUNCTION(this);
+
+    m_destination = dest;
+
+    PacketSocketAddress addr;
+    addr.SetSingleDevice(false);
+    addr.SetProtocol(0);
+    addr.SetPhysicalAddress(dest);
+    m_socket->Bind(addr);
+
+    m_socket->Connect(addr);
+
+    // Start sensing as a sensor
+    NS_LOG_INFO(" Time Offset for this node = " << m_timeOffset);
+    m_senseEvent = Simulator::Schedule(m_timeOffset, &BleApplication::Sense, this);
+}
+
+void
+BleApplication::ConnectAsPeripheral(Mac48Address dest)
+{
+    NS_LOG_FUNCTION(this);
+
+    m_destination = dest;
+
+    PacketSocketAddress addr;
+    addr.SetSingleDevice(false);
+    addr.SetProtocol(0);
+    addr.SetPhysicalAddress(dest);
+    m_socket->Bind(addr);
+
+    m_socket->Connect(addr);
+
+    // Start sensing as a sensor
+    NS_LOG_INFO(" Time Offset for this node = " << m_timeOffset);
+    m_senseEvent = Simulator::Schedule(m_timeOffset, &BleApplication::Sense, this);
 }
 
 } // namespace ns3

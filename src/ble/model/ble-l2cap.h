@@ -47,7 +47,6 @@ class BleNetDevice;
 class BleL2cap : public Object
 {
   public:
-
     BleL2cap();
     ~BleL2cap();
 
@@ -97,14 +96,15 @@ class BleL2cap : public Object
     BlePhy::State GetPhyState() const;
 
     /**
-     * Send the L2CAP PDUs.
+     * Checks if there is a new item in the net device queue, add L2CAP header and forwards to the
+     * baseband manager.
      *
      * \param packet the packet from the upper layer
      */
     void SendData(Ptr<Packet> packet);
     /**
      * Parse the L2CAP PDUs and forward up to the upper layers.
-     * 
+     *
      * \param packet the packet received from lower layers
      * \param from the source address of the packet
      */
@@ -118,7 +118,7 @@ class BleL2cap : public Object
      * \param to the address of the destination
      */
     void ForwardUp(Ptr<const Packet> packet, Mac48Address from, Mac48Address to);
-    
+
     /**
      * This type defines the callback of a higher layer that a
      * BleGap object invokes to pass a packet up the stack.
@@ -139,7 +139,6 @@ class BleL2cap : public Object
     void DoDispose() override;
 
     Ptr<BleNetDevice> m_netDevice; //!< net device of the baseband manager
-    Mac48Address m_address;        //!< MAC Address of the device
     Ptr<BleBBManager> m_bbManager; //!< The LinkManagers list of the device
 
     /// Callbacks

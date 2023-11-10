@@ -49,13 +49,13 @@ int
 main(int argc, char** argv)
 {
     int nbIterations = 1;
-    double length = 30; //<! Square room with length as distance
-    // int pktsize = 12;             //!< Size of packtets, in bytes
-    int duration = 30; //<! Duration of the simulation in seconds
-    // int packetSendDuration = 100; //<! Time during which new packets should be quied
+    double length = 30;   //<! Square room with length as distance
+    int pktsize = 12;     //!< Size of packtets, in bytes
+    double interval = 1;  //<! Time between two packets
+    int duration = 30;    //<! Duration of the simulation in seconds
     bool verbose = false; // Enable logging
     bool dynamic = false; // Wether the nodes are moving yes or no
-    uint32_t nNodes = 2; // Number of nodes
+    uint32_t nNodes = 2;  // Number of nodes
     Ptr<UniformRandomVariable> randT = CreateObject<UniformRandomVariable>();
 
     CommandLine cmd;
@@ -64,10 +64,10 @@ main(int argc, char** argv)
     cmd.Parse(argc, argv);
 
     // Enable logging
-    BleHelper helper;
     if (verbose)
-        helper.EnableLogComponents();
-
+    {
+        BleHelper::EnableLogComponents();
+    }
     // Packet::EnablePrinting();
     // Packet::EnableChecking();
 
@@ -101,6 +101,7 @@ main(int argc, char** argv)
 
         // Create the nodes
         NetDeviceContainer pDevice;
+        BleHelper helper;
         helper.SetGapAttribute("GapRole",
                                EnumValue(BleGap::PERIPHERAL),
                                "DiscoveryMode",
@@ -115,15 +116,10 @@ main(int argc, char** argv)
         cDevice = helper.Install(bleNodes.Get(1));
         bleNetDevices.Add(cDevice);
 
-        // Create links between the nodes
-        // helper.CreateAllLinks (bleNetDevices, scheduled, nbConnInterval);
-
-        // ApplicationContainer apps = helper.GenerateBroadcastTraffic(randT,
-        //                                                             bleNodes,
-        //                                                             pktsize,
-        //                                                             0,
-        //                                                             packetSendDuration,
-        //                                                             interval);
+        // Create application
+        ApplicationContainer apps = helper.GenerateBleTraffic(bleNodes, pktsize, interval);
+        apps.Start(Seconds(0));
+        apps.Stop(Seconds(duration));
 
         // Tracing
         helper.EnablePcap("ble-connection", bleNetDevices);

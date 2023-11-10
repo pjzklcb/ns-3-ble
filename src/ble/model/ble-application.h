@@ -21,7 +21,7 @@
 #define BLE_APPLICATION_H
 
 #include "ns3/application.h"
-#include "ns3/ble-access-address.h"
+#include "ns3/ble-module.h"
 #include "ns3/callback.h"
 #include "ns3/event-id.h"
 #include "ns3/node.h"
@@ -52,6 +52,19 @@ class BleApplication : public Application
     static TypeId GetTypeId();
     BleApplication();
     ~BleApplication() override;
+
+    /**
+     * Deal with the connection as Central.
+     * 
+     * \param dest the address of the Peripheral
+    */
+    void ConnectAsCentral(Mac48Address dest);
+    /**
+     * Deal with the connection as Peripheral.
+     * 
+     * \param dest the address of the Central
+    */
+    void ConnectAsPeripheral(Mac48Address dest);
 
     /**
      * Process the received BLE packet

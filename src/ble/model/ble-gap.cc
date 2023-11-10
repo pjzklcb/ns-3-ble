@@ -169,7 +169,7 @@ BleGap::DoInitialize()
         InitScanEvent();
         // Try to setup connection with a device in the scanned list
         Simulator::Schedule(MilliSeconds(3600), &BleGap::InitConnection, this);
-        Simulator::Schedule(Seconds(20), &BleGap::InitTermination, this, Mac48Address("00:00:00:00:00:01"));
+        // Simulator::Schedule(Seconds(20), &BleGap::InitTermination, this, Mac48Address("00:00:00:00:00:01"));
     }
 }
 

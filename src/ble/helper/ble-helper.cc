@@ -208,6 +208,9 @@ BleHelper::Install(NodeContainer c)
         // Create Generic Access Profile
         Ptr<BleGap> gap = m_gap.Create<BleGap>();
 
+        // Create L2CAP
+        Ptr<BleL2cap> l2cap = CreateObject<BleL2cap>();
+
         // Create NetDevice
         Ptr<BleNetDevice> deviceI = CreateObject<BleNetDevice>();
         devices.Add(deviceI);
@@ -215,6 +218,7 @@ BleHelper::Install(NodeContainer c)
         // Configure
         deviceI->SetPhy(phy);
         deviceI->SetGap(gap);
+        deviceI->SetL2cap(l2cap);
         deviceI->SetBBManager(bbManager);
         deviceI->SetLinkController(blc);
         nodeI->AddDevice(deviceI);
@@ -526,66 +530,8 @@ BleHelper::EnableAsciiInternal(Ptr<OutputStreamWrapper> stream,
                          MakeBoundCallback(&AsciiTraceHelper::DefaultDropSinkWithContext, stream));
 }
 
-// ApplicationContainer
-// BleHelper::GenerateTraffic(Ptr<RandomVariableStream> var,
-//                            NodeContainer nodes,
-//                            int packet_size,
-//                            double start,
-//                            double duration,
-//                            double interval)
-// {
-//     ApplicationContainer apps;
-//     for (NodeContainer::Iterator i = nodes.Begin(); i != nodes.End() - 1; i++)
-//     {
-//         Ptr<Node> destination = *(i + 1);
-//         apps.Add(GenerateTraffic(var, *i, packet_size, start, duration, interval, destination));
-//     }
-//     // Last node sends to first one
-//     bool fullLoop = false;
-//     if (fullLoop)
-//     {
-//         NodeContainer::Iterator i = nodes.Begin();
-//         NodeContainer::Iterator j = nodes.End();
-//         Ptr<Node> destination = *i;
-//         Ptr<Node> source = *(j - 1);
-//         apps.Add(GenerateTraffic(var, source, packet_size, start, duration, interval,
-//         destination));
-//     }
-//     apps.Start(Seconds(start));
-//     apps.Stop(Seconds(start + duration));
-//     return apps;
-// }
-
-// Ptr<Application>
-// BleHelper::GenerateTraffic(Ptr<RandomVariableStream> var,
-//                            Ptr<Node> node,
-//                            int packet_size,
-//                            double start,
-//                            double duration,
-//                            double interval,
-//                            Ptr<Node> destination)
-// {
-//     Ptr<BleApplication> app = CreateObject<BleApplication>();
-
-//     app->SetAttribute("InterPacketTime", TimeValue(Seconds(interval)));
-//     app->SetAttribute("TimeOffset", TimeValue(MicroSeconds(0)));
-//     app->SetAttribute("DataSize", UintegerValue(packet_size));
-//     app->SetAttribute("StartTime", TimeValue(Seconds(start + var->GetValue())));
-//     app->SetAttribute("StopTime", TimeValue(Seconds(start + duration)));
-//     Ptr<BleNetDevice> dest = DynamicCast<BleNetDevice>(destination->GetDevice(0));
-
-//     app->SetAttribute("Destination", Mac16AddressValue(dest->GetAddress16()));
-//     node->AddApplication(app);
-//     return app;
-// }
-
 ApplicationContainer
-BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
-                                    NodeContainer nodes,
-                                    int packet_size,
-                                    double start,
-                                    double duration,
-                                    double interval)
+BleHelper::GenerateBleTraffic(NodeContainer nodes, int packet_size, double interval)
 {
     ApplicationContainer apps;
     double offset = 0;
@@ -593,34 +539,23 @@ BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
     // interval in seconds, timeoffset in microsends (1000*1000)
     for (NodeContainer::Iterator i = nodes.Begin(); i != nodes.End(); i++)
     {
-        apps.Add(GenerateBroadcastTraffic(var, *i, packet_size, start, duration, interval, offset));
+        apps.Add(GenerateBleTraffic(*i, packet_size, interval, offset));
         offset = offset + offsetIncr;
     }
-    // Last node sends to first one
-    apps.Start(Seconds(start));
-    apps.Stop(Seconds(start + duration));
+
     return apps;
 }
 
 Ptr<Application>
-BleHelper::GenerateBroadcastTraffic(Ptr<RandomVariableStream> var,
-                                    Ptr<Node> node,
-                                    int packet_size,
-                                    double start,
-                                    double duration,
-                                    double interval,
-                                    double offset)
+BleHelper::GenerateBleTraffic(Ptr<Node> node, int packet_size, double interval, double offset)
 {
     Ptr<BleApplication> app = CreateObject<BleApplication>();
 
+    app->SetNetDevice(node->GetDevice(0)); // BLE net device needs to install first
     app->SetAttribute("InterPacketTime", TimeValue(Seconds(interval)));
-    // NS_LOG_WARN ("offset = " << offset);
     app->SetAttribute("TimeOffset", TimeValue(MicroSeconds(offset)));
     app->SetAttribute("DataSize", UintegerValue(packet_size));
-    app->SetAttribute("StartTime", TimeValue(Seconds(start + var->GetValue())));
-    app->SetAttribute("StopTime", TimeValue(Seconds(start + duration)));
 
-    app->SetAttribute("Destination", BleAccessAddressValue(BleAccessAddress::GetBroadcast()));
     node->AddApplication(app);
     return app;
 }

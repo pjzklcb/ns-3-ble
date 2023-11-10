@@ -38,10 +38,7 @@ TypeId
 BleL2cap::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::BleL2cap")
-            .SetParent<Object>()
-            .SetGroupName("Ble")
-            .AddConstructor<BleL2cap>();
+        TypeId("ns3::BleL2cap").SetParent<Object>().SetGroupName("Ble").AddConstructor<BleL2cap>();
     return tid;
 }
 
@@ -154,13 +151,23 @@ void
 BleL2cap::SendData(Ptr<Packet> packet)
 {
     NS_LOG_FUNCTION(this);
+    while (!m_netDevice->GetQueue()->IsEmpty())
+    {
+        NS_LOG_INFO("Queue is not empty");
+        Ptr<BleQueueDiscItem> item = m_netDevice->GetQueue()->Dequeue();
+        Ptr<Packet> packet = item->GetPacket();
+        Mac48Address dest = Mac48Address::ConvertFrom(item->GetAddress());
+        
+        m_bbManager->SendPacket(packet, dest);
+    } // Queue was not empty
+    NS_LOG_INFO("Queue is empty");
 }
 
 void
 BleL2cap::ReceiveData(Ptr<Packet> packet, Mac48Address from)
 {
     NS_LOG_FUNCTION(this);
-    m_forwardUp(packet, from, m_address);
+    m_forwardUp(packet, from, GetAddress());
 }
 
 } // namespace ns3

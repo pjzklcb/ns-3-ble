@@ -328,15 +328,6 @@ class BleLinkManager : public Object
     Time GetScanWindow() const;
 
     /**
-     * Set the callback when the Central setup a connection.
-     */
-    void SetCentralConnSetupCallback(Callback<void ,Mac48Address> cb);
-    /**
-     * Set the callback when the Peripheral setup a connection.
-     */
-    void SetPeripheralConnSetupCallback(Callback<void ,Mac48Address> cb);
-
-    /**
      * Assign a fixed random variable stream number to the random variables
      * used by this model.  Return the number of streams (possibly zero) that
      * have been assigned.
@@ -442,7 +433,6 @@ class BleLinkManager : public Object
     EventId m_rxEnd;                    //!< the end of the listen on the channel
     Time m_anchor;                      //!< the time of the anchor point
     Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next
-    bool m_currentIsDummy;              //!< true if there is no data in the current PDU
     bool m_terminateTimer;              //!< termination timer
 
     uint8_t m_lastUnmappedChannelIndex;  //!< unmapped channel index for previous connection event
@@ -458,10 +448,6 @@ class BleLinkManager : public Object
     bool m_peerMD;        //!< MD bit of the received PDU
     bool m_onePacketSend; //!< true if there was one packet send inside this TxWindow
     bool m_lastMD;        //!< MD bit of the PDU transmitted last time
-
-    /// Callbacks
-    Callback<void, Mac48Address> m_connSetupCentral;    //!< Connection setup as Central callback
-    Callback<void, Mac48Address> m_connSetupPeripheral; //!< Connection setup as Peripheral callback
 };
 
 } // namespace ns3
