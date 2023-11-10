@@ -142,24 +142,24 @@ class BleLinkManager : public Object
     Ptr<BleLink> GetAssociatedLink() const;
     /**
      * Record the MAC address of the peer device.
-     * 
+     *
      * \param address the address of the peer device
-    */
+     */
     void SetPeerAddress(Mac48Address address);
     /**
      * \return the MAC address of the peer device
-    */
+     */
     Mac48Address GetPeerAddress() const;
 
     /**
      * Set the terminate timer once LL_TERMINATE_IND is queued or received.
-     * 
+     *
      * \param timer the initial value of terminate timer
-    */
+     */
     void SetTerminateTimer(bool timer);
     /**
      * \return the current value of the terminate timer
-    */
+     */
     bool GetTerminateTimer() const;
 
     /**
@@ -428,8 +428,10 @@ class BleLinkManager : public Object
 
     /// Connection event parameters
     bool m_firstTxWindowDone;           //!< false if no Tx Window has ended
+    bool m_connEstablished;             //!< flag of connection establishment
     EventId m_txWindowStart;            //!< next TxWindow
     EventId m_txWindowEnd;              //!< end of current TxWindow
+    EventId m_connEvent;                //!< connection event
     EventId m_rxEnd;                    //!< the end of the listen on the channel
     Time m_anchor;                      //!< the time of the anchor point
     Ptr<BlePhyChannelPdu> m_currentPdu; //!< the PDU to be transmitted next

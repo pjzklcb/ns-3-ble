@@ -278,7 +278,10 @@ BleLinkController::StartReceivePreamble(BleAccessAddress accessAddress)
     else if (lm->GetAssociatedLink()->GetAccessAddress() == accessAddress)
     {
         NS_LOG_INFO("Receiving a data PDU.");
-        lm->SetAnchorPoint(Simulator::Now());
+        if (lm->GetState() == BleLinkManager::SLAVE)
+        {
+            lm->SetAnchorPoint(Simulator::Now());
+        }
         return true;
     }
     else

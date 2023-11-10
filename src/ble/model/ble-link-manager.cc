@@ -56,6 +56,7 @@ BleLinkManager::BleLinkManager()
       m_expectedRole(STANDBY_ROLE),
       m_advChMap({37, 38, 39}),
       m_firstTxWindowDone(false),
+      m_connEstablished(false),
       m_terminateTimer(false),
       m_lastUnmappedChannelIndex(0),
       m_hopIncrement(1),
@@ -94,9 +95,9 @@ BleLinkManager::DoDispose()
     m_advEnd.Cancel();
     m_advSubEvent.Cancel();
     m_scanEnd.Cancel();
-    m_scanEnd.Cancel();
     m_txWindowStart.Cancel();
     m_txWindowEnd.Cancel();
+    m_connEvent.Cancel();
     m_rxEnd.Cancel();
 }
 
@@ -619,6 +620,7 @@ void
 BleLinkManager::StartConnEvent()
 {
     NS_LOG_FUNCTION(this);
+    NS_LOG_INFO("Start a connection event.");
 
     // Channel index selection
     ChannelSelectionAlgorithm1();
@@ -664,6 +666,16 @@ BleLinkManager::StartConnEvent()
     {
         NS_LOG_WARN("The Link Manager is neither in Central or Peripheral role!");
     }
+
+    // Schedule next connection event
+    if (m_connEstablished)
+    {
+        m_connEvent = Simulator::Schedule(m_associatedLink->GetConnInterval(),
+                                          &BleLinkManager::StartConnEvent,
+                                          this);
+        NS_LOG_INFO(
+            "Next connection event is scheduled in: " << m_associatedLink->GetConnInterval());
+    }
 }
 
 void
@@ -671,6 +683,8 @@ BleLinkManager::DoTerminate()
 {
     NS_LOG_FUNCTION(this);
 
+    m_connEstablished = false;
+    m_connEvent.Cancel();
     m_bbManager->RemoveLinkManager(this);
     m_bbManager->SetActiveLinkManager(nullptr);
 }
@@ -751,20 +765,17 @@ BleLinkManager::SendDataPdu()
         }
         else
         {
-            if (NeedToSendAtLeastOne() || GetPeerHasMoreData())
-            {
-                NS_LOG_INFO("Queue is empty, send dummy packet");
-                BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
-                Ptr<Packet> dummy = Create<Packet>();
-                header.SetLength(0);
-                header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
-                header.SetMD(0);
-                SetMyLastMD(0);
-                header.SetNESN(m_nExSqNo);
-                header.SetSN(m_tSqNo);
-                SetCurrentPdu(Create<BlePhyChannelPdu>(dummy, header));
-                m_onePacketSend = true;
-            }
+            NS_LOG_INFO("Queue is empty, send dummy packet");
+            BleLinkLayerHeader header = BleLinkLayerHeader(DATA_PDU);
+            Ptr<Packet> dummy = Create<Packet>();
+            header.SetLength(0);
+            header.SetLLID(BleLinkLayerHeader::LL_DATA_PDU_START);
+            header.SetMD(0);
+            SetMyLastMD(0);
+            header.SetNESN(m_nExSqNo);
+            header.SetSN(m_tSqNo);
+            SetCurrentPdu(Create<BlePhyChannelPdu>(dummy, header));
+            m_onePacketSend = true;
         }
     }
 
@@ -835,11 +846,6 @@ BleLinkManager::HandleTxDone()
                 DoTerminate();
                 return;
             }
-            // Schedule the next connection event (start listen early)
-            Time nextConnEvent = GetAnchorPoint() + m_associatedLink->GetConnInterval() -
-                                 Simulator::Now() - MicroSeconds(3);
-            Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
-            NS_LOG_INFO("Next connection event is scheduled in:" << nextConnEvent);
             m_bbManager->SetActiveLinkManager(nullptr);
         }
     }
@@ -953,6 +959,22 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
         }
     }
 
+    // Connection is established once a Data PDU is received
+    if (!m_connEstablished)
+    {
+        m_connEstablished = true;
+        // Schedule the next connection event 
+        Time nextConnEvent = GetAnchorPoint() + m_associatedLink->GetConnInterval() -
+                             Simulator::Now();
+        if (m_state == SLAVE)
+        {
+            // Start listen early as Peripheral
+            nextConnEvent -= MicroSeconds(1);
+        }
+        Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
+        NS_LOG_INFO("Next connection event is scheduled in:" << nextConnEvent);
+    }
+
     if (m_state == SLAVE)
     {
         Simulator::Schedule(T_IFS, &BleLinkManager::SendDataPdu, this);
@@ -974,10 +996,6 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
                 DoTerminate();
                 return;
             }
-            Time nextConnEvent =
-                GetAnchorPoint() + m_associatedLink->GetConnInterval() - Simulator::Now();
-            Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
-            NS_LOG_INFO("Next connection event is scheduled in:" << nextConnEvent);
             m_bbManager->SetActiveLinkManager(nullptr);
         }
     }
