@@ -102,7 +102,6 @@ BlePhy::BlePhy()
     NS_LOG_FUNCTION(this);
 
     m_random = CreateObject<UniformRandomVariable>();
-    m_channelSelector = CreateObject<UniformRandomVariable>();
     m_errorModel = Create<BleErrorModel>();
     InitTxPowerSpectralDensity(m_channelIndex, m_power); // 0.001);
     m_receivingPower = Create<SpectrumValue>(m_txPsd->GetSpectrumModel());
@@ -262,20 +261,6 @@ BlePhy::GetAntenna() const
     return m_antenna;
 }
 
-void
-BlePhy::SetTransmissionEndCallback(Callback<void, Ptr<const Packet>> callback)
-{
-    NS_LOG_FUNCTION(this);
-    m_transmissionEnd = callback;
-}
-
-void
-BlePhy::SetReceptionStartCallback(Callback<void> callback)
-{
-    NS_LOG_FUNCTION(this);
-    m_ReceptionStart = callback;
-}
-
 bool
 BlePhy::StartTx(Ptr<BleAirInterfacePacket> aip)
 {
@@ -310,7 +295,6 @@ BlePhy::EndTx(Ptr<BleSpectrumSignalParameters> params)
     GetBBManager()->GetActiveLinkManager()->HandleTxDone();
     NS_LOG_INFO("Packet transmission done");
     NotifyMonitorSniffTx(params->aip->GetProtocolDataUnit(), params->GetChannel());
-    m_transmissionEnd(params->aip->GetBlePhyChannelPdu()->GetProtocolDataUnit());
 }
 
 void
@@ -331,7 +315,6 @@ BlePhy::StartRx(Ptr<SpectrumSignalParameters> params)
     // add power to received power
     Simulator::Schedule(params->duration, &BlePhy::EndNoise, this, params->psd);
     *m_receivingPower += *params->psd;
-    // m_ReceptionStart();
     if (!sfParams)
     {
         NS_LOG_WARN("RX_VECTOR is empty!");

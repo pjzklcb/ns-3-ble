@@ -94,50 +94,18 @@ BleHelper::EnableLogComponents()
     LogComponentEnableAll(LOG_PREFIX_FUNC);
     LogComponentEnableAll(LOG_PREFIX_LEVEL);
     LogComponentEnableAll(LOG_PREFIX_NODE);
-    bool enableAll = true;
-    bool enableWarn = false;
-    if (enableAll)
-    {
-        LogComponentEnable("BleErrorModel", LOG_LEVEL_ALL);
-        LogComponentEnable("BleNetDevice", LOG_LEVEL_ALL);
-        LogComponentEnable("BleLinkController", LOG_LEVEL_ALL);
-        LogComponentEnable("BleGap", LOG_LEVEL_ALL);
-        LogComponentEnable("BleBBManager", LOG_LEVEL_ALL);
-        LogComponentEnable("BleLinkManager", LOG_LEVEL_ALL);
-        LogComponentEnable("BleLink", LOG_LEVEL_ALL);
-        LogComponentEnable("BlePhy", LOG_LEVEL_ALL);
-        LogComponentEnable("BleApplication", LOG_LEVEL_ALL);
-        LogComponentEnable("BleHelper", LOG_LEVEL_ALL);
-    }
-    else if (enableWarn)
-    {
-        LogComponentEnable("BleErrorModel", LOG_LEVEL_WARN);
-        LogComponentEnable("BleNetDevice", LOG_LEVEL_WARN);
-        LogComponentEnable("BleNetDevice", LOG_DEBUG);
-        LogComponentEnable("BleLinkController", LOG_LEVEL_WARN);
-        LogComponentEnable("BleGap", LOG_LEVEL_WARN);
-        LogComponentEnable("BleBBManager", LOG_LEVEL_WARN);
-        LogComponentEnable("BleLinkManager", LOG_LEVEL_WARN);
-        LogComponentEnable("BleLink", LOG_LEVEL_WARN);
-        LogComponentEnable("BlePhy", LOG_LEVEL_WARN);
-        LogComponentEnable("BleApplication", LOG_LEVEL_WARN);
-        LogComponentEnable("BleHelper", LOG_LEVEL_WARN);
-    }
-    else
-    {
-        LogComponentEnable("BleErrorModel", LOG_LEVEL_INFO);
-        LogComponentEnable("BleNetDevice", LOG_LEVEL_INFO);
-        LogComponentEnable("BleNetDevice", LOG_LOGIC);
-        LogComponentEnable("BleLinkController", LOG_LEVEL_INFO);
-        LogComponentEnable("BleGap", LOG_LEVEL_INFO);
-        LogComponentEnable("BleBBManager", LOG_LEVEL_INFO);
-        LogComponentEnable("BleLinkManager", LOG_LEVEL_INFO);
-        LogComponentEnable("BleLinkManager", LOG_LOGIC);
-        LogComponentEnable("BleLink", LOG_LEVEL_INFO);
-        LogComponentEnable("BlePhy", LOG_LEVEL_INFO);
-        LogComponentEnable("BleApplication", LOG_LEVEL_INFO);
-        LogComponentEnable("BleHelper", LOG_LEVEL_INFO);
-    }
+
+    LogComponentEnable("BleErrorModel", LOG_LEVEL_ALL);
+    LogComponentEnable("BleNetDevice", LOG_LEVEL_ALL);
+    LogComponentEnable("BleLinkController", LOG_LEVEL_ALL);
+    LogComponentEnable("BleGap", LOG_LEVEL_ALL);
+    LogComponentEnable("BleL2cap", LOG_LEVEL_ALL);
+    LogComponentEnable("BleBBManager", LOG_LEVEL_ALL);
+    LogComponentEnable("BleLinkManager", LOG_LEVEL_ALL);
+    LogComponentEnable("BleLink", LOG_LEVEL_ALL);
+    LogComponentEnable("BlePhy", LOG_LEVEL_ALL);
+    LogComponentEnable("BleApplication", LOG_LEVEL_ALL);
+    LogComponentEnable("BleHelper", LOG_LEVEL_ALL);
 }
 
 void
@@ -223,17 +191,6 @@ BleHelper::Install(NodeContainer c)
         deviceI->SetLinkController(blc);
         nodeI->AddDevice(deviceI);
 
-        // deviceI->SetGenericPhyTxStartCallback(MakeCallback(&BlePhy::StartTx, phy));
-        phy->SetTransmissionEndCallback(
-            MakeCallback(&BleNetDevice::NotifyTransmissionEnd, deviceI));
-
-        // phy->SetReceptionStartCallback(MakeCallback(&BleNetDevice::NotifyReceptionStart,
-        // deviceI));
-        // phy->SetReceptionEndCallback(MakeCallback(&BleLinkController::ReceiveOk, blc));
-
-        blc->SetCheckedAckCallback(MakeCallback(&BleNetDevice::NotifyReceptionEndOk, deviceI));
-        blc->SetCheckedAckErrorCallback(
-            MakeCallback(&BleNetDevice::NotifyReceptionEndError, deviceI));
         for (std::list<callbacktuple>::iterator it = m_callbacks.begin(); it != m_callbacks.end();
              it++)
         {

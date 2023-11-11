@@ -141,18 +141,6 @@ class BleNetDevice : public NetDevice
      */
     void NotifyReceptionStart();
     /**
-     * Notify the LL that the PHY finished a reception with an error
-     *
-     * \param p the received packet
-     */
-    void NotifyReceptionEndError(Ptr<Packet> p);
-    /**
-     * Notify the LL that the PHY finished a reception successfully
-     *
-     * \param p the received packet
-     */
-    void NotifyReceptionEndOk(Ptr<Packet> p);
-    /**
      * Notify the LL that the TxWindow is skipped
      */
     void NotifyTxWindowSkipped();
@@ -224,13 +212,6 @@ class BleNetDevice : public NetDevice
     TracedCallback<Ptr<const Packet>> m_llTxTrace; //!< Trace source indicating a packet has arrived
                                                    //!< for transmission by this device
     TracedCallback<Ptr<const Packet>> m_llTxDropTrace;
-    TracedCallback<Ptr<const Packet>> m_llPromiscRxTrace;
-    TracedCallback<Ptr<const Packet>> m_llRxTrace;
-    TracedCallback<Ptr<const Packet>, uint8_t>
-        m_llMonitorSniffRxTrace; //!< Trace source simulating a BLE device in monitor mode sniffing
-                                 //!< all received frames
-    TracedCallback<Ptr<const Packet>> m_llRxErrorTrace;
-    TracedCallback<Ptr<const BleNetDevice>> m_llTxWindowSkipped;
 
     /**
      * List of callbacks to fire if the link changes state (up or down).

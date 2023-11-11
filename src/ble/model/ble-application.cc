@@ -94,7 +94,6 @@ BleApplication::DoDispose()
         m_socket = nullptr;
     }
     Application::DoDispose();
-    m_senseEvent.Cancel();
 }
 
 void

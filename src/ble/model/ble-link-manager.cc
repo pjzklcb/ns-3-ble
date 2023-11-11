@@ -968,7 +968,7 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
             GetAnchorPoint() + m_associatedLink->GetConnInterval() - Simulator::Now();
         if (m_state == SLAVE)
         {
-            // Start listen early as Peripheral
+            // Start listen early as Peripheral to compensate the propagation delay
             nextConnEvent -= MicroSeconds(1);
         }
         Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);

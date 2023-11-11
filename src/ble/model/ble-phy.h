@@ -222,26 +222,6 @@ class BlePhy : public SpectrumPhy
      */
     bool PrepareRX();
 
-    /**
-     *
-     */
-    void SetTransmissionEndCallback(Callback<void, Ptr<const Packet>> callback);
-
-    /**
-     *
-     */
-    void SetReceptionStartCallback(Callback<void> callback);
-
-    /**
-     *
-     */
-    void SetReceptionEndCallback(Callback<void, Ptr<Packet>, bool> callback);
-
-    /**
-     *
-     */
-    void SetReceptionErrorCallback(Callback<void> callback);
-
     // /**
     //  * Public method used to fire a PhyTxBegin trace.
     //  * Implemented for encapsulation purposes.
@@ -355,17 +335,11 @@ class BlePhy : public SpectrumPhy
     double m_bitErrors[40];         // biterrors collected
     std::vector<Ptr<BleSpectrumSignalParameters>> m_params;
     // all transmissions that are happening at the moment
-    EventId m_events[40];                         // current receiving events for sending
-    double m_lastCheck;                           // last time check
-    Ptr<SpectrumValue> m_receivingPower;          // all the power at the receiving antenna
-    Ptr<BleErrorModel> m_errorModel;              // error model for this device
-    Ptr<UniformRandomVariable> m_random;          // determines whether received package
-                                                  // is lost are not
-    Ptr<UniformRandomVariable> m_channelSelector; // selects the channel
-    // callbackfunctions
-    Callback<void, Ptr<const Packet>> m_transmissionEnd;
-    Callback<void> m_ReceptionStart;
-
+    EventId m_events[40];                // current receiving events for sending
+    double m_lastCheck;                  // last time check
+    Ptr<SpectrumValue> m_receivingPower; // all the power at the receiving antenna
+    Ptr<BleErrorModel> m_errorModel;     // error model for this device
+    Ptr<UniformRandomVariable> m_random; // determines whether received package is lost are not
     BlePhy::State m_currentState;
 
     TracedCallback<Ptr<BleAirInterfacePacket>>

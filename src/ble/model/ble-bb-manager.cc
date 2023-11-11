@@ -119,7 +119,7 @@ BleBBManager::AssignStreams(int64_t stream)
 {
     NS_LOG_FUNCTION(this << stream);
     uint64_t currentStream = stream;
-    m_advLinkManager->AssignStreams(currentStream);
+    // m_advLinkManager->AssignStreams(currentStream);
     return currentStream - stream;
 }
 

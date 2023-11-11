@@ -80,39 +80,7 @@ BleNetDevice::GetTypeId()
                             "Trace source indicating a packet has been dropped "
                             "by the device before transmission",
                             MakeTraceSourceAccessor(&BleNetDevice::m_llTxDropTrace),
-                            "ns3::Packet::TracedCallback")
-            .AddTraceSource("MacPromiscRx",
-                            "A packet has been received by this device, has been "
-                            "passed up from the physical layer "
-                            "and is being forwarded up the local protocol stack.  "
-                            "This is a promiscuous trace,",
-                            MakeTraceSourceAccessor(&BleNetDevice::m_llPromiscRxTrace),
-                            "ns3::Packet::TracedCallback")
-            .AddTraceSource("MonitorSnifferRx",
-                            "Trace source simulating a BLE device in monitor mode "
-                            "sniffing all received frames",
-                            MakeTraceSourceAccessor(&BleNetDevice::m_llMonitorSniffRxTrace),
-                            "ns3::BlePhy::MonitorSnifferRxTracedCallback")
-            .AddTraceSource("MacRx",
-                            "A packet has been received by this device, "
-                            "has been passed up from the physical layer "
-                            "and is being forwarded up the local protocol stack.  "
-                            "This is a non-promiscuous trace,",
-                            MakeTraceSourceAccessor(&BleNetDevice::m_llRxTrace),
-                            "ns3::Packet::TracedCallback")
-            .AddTraceSource(
-                "MacRxError",
-                "A packet has been received by this device, "
-                "has been passed up from the physical layer "
-                "and is being forwarded up the local protocol stack, But BER was too high  "
-                "This is a non-promiscuous trace,",
-                MakeTraceSourceAccessor(&BleNetDevice::m_llRxErrorTrace),
-                "ns3::Packet::TracedCallback")
-            .AddTraceSource("TXWindowSkipped",
-                            "Two Link managers wanted to use the PHY at the same time, "
-                            "so one of them needed to skip a TX window, ",
-                            MakeTraceSourceAccessor(&BleNetDevice::m_llTxWindowSkipped),
-                            "ns3::BleNetDevice::TracedCallback");
+                            "ns3::Packet::TracedCallback");
     return tid;
 }
 
@@ -240,7 +208,7 @@ BleNetDevice::SetGap(Ptr<BleGap> gap)
     CompleteConfig();
 }
 
-void 
+void
 BleNetDevice::SetL2cap(Ptr<BleL2cap> l2cap)
 {
     NS_LOG_FUNCTION(this << l2cap);
@@ -510,72 +478,6 @@ void
 BleNetDevice::NotifyReceptionStart()
 {
     NS_LOG_FUNCTION(this);
-}
-
-void
-BleNetDevice::NotifyTxWindowSkipped()
-{
-    NS_LOG_FUNCTION(this);
-    m_llTxWindowSkipped(this);
-}
-
-void
-BleNetDevice::NotifyReceptionEndError(Ptr<Packet> packet)
-{
-    NS_LOG_FUNCTION(this);
-    m_llRxErrorTrace(packet);
-}
-
-void
-BleNetDevice::NotifyReceptionEndOk(Ptr<Packet> packet)
-{
-    NS_LOG_FUNCTION(this << packet);
-
-    m_phy->ChangeState(BlePhy::State::IDLE);
-
-    PacketType packetType;
-    // if (header.GetDestAddr() == this->GetBroadcast())
-    // {
-    packetType = PACKET_BROADCAST;
-    // }
-    // else if (header.GetDestAddr() == this->GetAddress16())
-    // {
-    //     packetType = PACKET_HOST;
-    // }
-    // else
-    // {
-    //     packetType = PACKET_OTHERHOST;
-    // }
-
-    NS_LOG_LOGIC("packet type = " << packetType);
-    // Ptr<NetDevice> nd_pointer = Ptr<BleNetDevice>(this);
-    Ptr<Packet> copy = packet->Copy();
-    NS_LOG_LOGIC("packet size = " << copy->GetSize());
-    // BleLinkLayerHeader rmheader;
-    // copy->RemoveHeader(rmheader);
-
-    // if (packetType == PACKET_BROADCAST)
-    // {
-    m_llMonitorSniffRxTrace(copy, 37);
-    // NS_ASSERT(copy);
-    // m_rxCallback(nd_pointer, copy, 0, GetBroadcast());
-    // }
-    // else if (packetType != PACKET_OTHERHOST)
-    // {
-    //     NS_LOG_LOGIC("packet : Source --> " << header.GetSrcAddr() << " Dest --> "
-    //                                         << header.GetDestAddr() << "(here: " << m_address
-    //                                         << ") protocol: " << header.GetProtocol());
-    //     NS_ASSERT(packet != 0);
-    //     m_llRxTrace(packet);
-    //     NS_ASSERT(packet_copy != 0);
-    //     m_rxCallback(nd_pointer, packet_copy, protocol, src_addr);
-    //     m_promiscRxCallback(nd_pointer, packet_copy, protocol, src_addr, dest_addr, packetType);
-    //     Simulator::ScheduleNow(&BleBBManager::TryAgain, this->GetBBManager());
-    // }
-    // else // Received packet is not for me
-    // {
-    //     NS_LOG_INFO("Arrived packet was not for me");
-    // }
 }
 
 } // namespace ns3
