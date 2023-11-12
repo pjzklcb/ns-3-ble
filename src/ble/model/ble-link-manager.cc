@@ -971,7 +971,7 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
             // Start listen early as Peripheral to compensate the propagation delay
             nextConnEvent -= MicroSeconds(1);
         }
-        Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
+        m_connEvent = Simulator::Schedule(nextConnEvent, &BleLinkManager::StartConnEvent, this);
         NS_LOG_INFO("Next connection event is scheduled in:" << nextConnEvent);
     }
 

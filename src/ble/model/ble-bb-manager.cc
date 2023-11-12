@@ -506,7 +506,9 @@ BleBBManager::SetupConnection(Mac48Address advAddr, Ptr<Packet> payload)
     // Create an associated link
     m_scanLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
 
+    // Add this link manager to the list and release the scanLinkManager
     AddLinkManager(m_scanLinkManager);
+    m_scanLinkManager = nullptr;
 }
 
 void
@@ -524,11 +526,14 @@ BleBBManager::SetupConnection(BleAccessAddress accessAddress,
 
     // Create an associated link
     m_advLinkManager->SetupLink(accessAddress, connInterval, txWindowOffset, txWindowSize);
-    AddLinkManager(m_advLinkManager);
 
     // 1. Switch to CONNECTION STATE
     // 2. Prepare the TX Window as Peripheral
     m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
+
+    // Add this link manager to the list and release the advLinkManager
+    AddLinkManager(m_advLinkManager);
+    m_advLinkManager = nullptr;
 }
 
 void
@@ -627,6 +632,7 @@ BleBBManager::HandleDataPdu(Ptr<Packet> payload, BleLinkLayerHeader::BleDataPduL
         LLTerminateIndHeader LLTerminateInd;
         payload->PeekHeader(LLTerminateInd);
         lm->SetTerminateTimer(true);
+        NS_LOG_INFO("Receive an LL_TERMINATE_IND.");
         // m_terminateTrace(LLTerminateInd.GetErrorCode());
     }
 }

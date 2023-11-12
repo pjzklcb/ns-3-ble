@@ -422,7 +422,7 @@ BleGap::GenerateAdvData(BleLinkLayerHeader::BleAdvPduType type)
 Ptr<Packet>
 BleGap::GenerateLLControl(BleLLControlOpcode opCode)
 {
-    NS_LOG_FUNCTION(this << opCode);
+    NS_LOG_FUNCTION(this << int(opCode));
 
     Ptr<Packet> payload = Create<Packet>();
     switch (opCode)
