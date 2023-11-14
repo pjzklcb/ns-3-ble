@@ -989,7 +989,7 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
         else
         {
             // Schedule the next connection event
-            if (GetTerminateTimer())
+            if (GetTerminateTimer() && m_queue->IsEmpty())
             {
                 NS_LOG_INFO(
                     "Terminate the connection with device with address = " << m_peerAddress);
