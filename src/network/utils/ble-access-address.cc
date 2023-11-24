@@ -70,7 +70,7 @@ Ptr<UniformRandomVariable> BleAccessAddress::m_random = CreateObject<UniformRand
 BleAccessAddress::BleAccessAddress()
 {
     NS_LOG_FUNCTION(this);    
-    std::memset(m_address, static_cast<uint32_t>(m_random->GetInteger(0, 4294967295)), 4);
+    std::memset(m_address, 0, 4);
 }
 
 BleAccessAddress::BleAccessAddress(const char* str)

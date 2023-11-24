@@ -247,7 +247,7 @@ BleAccessAddress
 BleBBManager::AssignAccessAddress(Mac48Address address)
 {
     NS_LOG_FUNCTION(this << address);
-    BleAccessAddress accessAddress;
+    BleAccessAddress accessAddress = BleAccessAddress::Allocate();
     while (accessAddress == BleAccessAddress::GetBroadcast())
     {
         accessAddress = BleAccessAddress::Allocate();
