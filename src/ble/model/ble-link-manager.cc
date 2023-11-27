@@ -959,6 +959,7 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
     // Connection is established once a Data PDU is received
     if (!m_connEstablished)
     {
+        NS_LOG_INFO("Connection established with device with address" << m_peerAddress);
         m_connEstablished = true;
         // Cancel TX Window 
         m_txWindowStart.Cancel();
