@@ -330,6 +330,8 @@ class BleGap : public Object
     bool m_enableAdvJitter; //!< flag whether the first ADV_IND should be generated at random time
     Ptr<UniformRandomVariable>
         m_advJitter; //!< UniformRandomVariable to randomize the time of the first ADV_IND
+    Ptr<UniformRandomVariable>
+        m_initConnDelay; //!< UniformRandomVariable to randomize the time to initiate a connection
 };
 
 } // namespace ns3

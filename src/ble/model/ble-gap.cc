@@ -123,13 +123,11 @@ BleGap::GetTypeId()
                           TimeValue(MicroSeconds(60000)),
                           MakeTimeAccessor(&BleGap::GetScanWindow, &BleGap::SetScanWindow),
                           MakeTimeChecker())
-        // .AddAttribute("ScanDelay",
-        //               "Delay (in microseconds) to be used prior to transmitting a "
-        //               "Scan Request during active scanning.",
-        //               StringValue("ns3::UniformRandomVariable[Min=50.0|Max=250.0]"),
-        //               MakePointerAccessor(&BleBBManager::m_scanDelay),
-        //               MakePointerChecker<RandomVariableStream>())
-        ;
+            .AddAttribute("InitConnectionDelay",
+                          "Delay (in milliseconds) to be used prior to initiate a connection.",
+                          StringValue("ns3::UniformRandomVariable[Min=3000|Max=3600]"),
+                          MakePointerAccessor(&BleGap::m_initConnDelay),
+                          MakePointerChecker<RandomVariableStream>());
     return tid;
 }
 
@@ -158,18 +156,19 @@ BleGap::DoInitialize()
 
     if (IsDiscoverable())
     {
-        uint64_t jitterUs =
-            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger(0, 100000)) : 0;
+        uint64_t jitterMs =
+            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger(0, 600)) : 0;
         NS_LOG_DEBUG("Scheduling initial advertising event for device "
-                     << GetAddress() << " at time " << jitterUs << "us");
-        Simulator::Schedule(MicroSeconds(jitterUs), &BleGap::InitAdvEvent, this);
+                     << GetAddress() << " at time " << jitterMs << "ms");
+        Simulator::Schedule(MilliSeconds(jitterMs), &BleGap::InitAdvEvent, this);
     }
     else if (m_role == CENTRAL)
     {
         InitScanEvent();
-        // Try to setup connection with a device in the scanned list
-        Simulator::Schedule(MilliSeconds(3600), &BleGap::InitConnection, this);
-        // Simulator::Schedule(Seconds(20), &BleGap::InitTermination, this, Mac48Address("00:00:00:00:00:01"));
+        uint64_t delayMs = m_initConnDelay->GetInteger();
+        NS_LOG_INFO("Try to setup connection with a device in the scanned list in " << delayMs
+                                                                                    << "ms");
+        Simulator::Schedule(MilliSeconds(delayMs), &BleGap::InitConnection, this);
     }
 }
 
@@ -179,6 +178,7 @@ BleGap::AssignStreams(int64_t stream)
     NS_LOG_FUNCTION(this << stream);
     uint64_t currentStream = stream;
     m_advJitter->SetStream(currentStream++);
+    m_initConnDelay->SetStream(currentStream++);
     return currentStream - stream;
 }
 
