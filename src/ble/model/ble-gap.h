@@ -323,6 +323,8 @@ class BleGap : public Object
 
     /// Advertising and scanning parameters
     Time m_advInterval;                  //!< advertising interval
+    Time m_advWindow;                    //!< advertising window size
+    Time m_advPeriod;                    //!< advertising window period
     Time m_scanWindow;                   //!< scan window
     Time m_scanInterval;                 //!< scan interval
     std::set<Mac48Address> m_deviceList; //!< list of scanned discoverable devices' MAC addresses

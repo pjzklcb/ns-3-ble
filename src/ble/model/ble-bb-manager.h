@@ -243,9 +243,11 @@ class BleBBManager : public Object
      * Create and setup advertising link manager and schedule an advertising event.
      *
      * \param advInterval the advertising interval
+     * \param advWindow the advertising window size
+     * \param advPeriod the advertising window period
      * \param payload the payload of the advertising interval
      */
-    void SetupAdvEvent(Time advInterval, Ptr<Packet> payload);
+    void SetupAdvEvent(Time advInterval, Time advWindow, Time advPeriod, Ptr<Packet> payload);
     /**
      * Create and setup the scanning process which trigger active or passive scanning based on the
      * active scanning flag.

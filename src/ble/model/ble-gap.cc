@@ -101,6 +101,16 @@ BleGap::GetTypeId()
                           TimeValue(MicroSeconds(20000)),
                           MakeTimeAccessor(&BleGap::GetAdvInterval, &BleGap::SetAdvInterval),
                           MakeTimeChecker())
+            .AddAttribute("AdvWindowSize",
+                          "Advertising window size",
+                          TimeValue(Seconds(0)),
+                          MakeTimeAccessor(&BleGap::m_advWindow),
+                          MakeTimeChecker())
+            .AddAttribute("AdvWindowPeriod",
+                          "Advertising window period",
+                          TimeValue(Seconds(0)),
+                          MakeTimeAccessor(&BleGap::m_advPeriod),
+                          MakeTimeChecker())
             .AddAttribute("AdvJitter",
                           "A uniform random variable to cause the initial ADV_IND starting time "
                           "(after simulation time 0) "
@@ -538,7 +548,7 @@ BleGap::InitAdvEvent()
     Ptr<Packet> payload = GenerateAdvData(BleLinkLayerHeader::ADV_IND);
 
     // Set advInterval
-    m_bbManager->SetupAdvEvent(m_advInterval, payload);
+    m_bbManager->SetupAdvEvent(m_advInterval, m_advWindow, m_advPeriod, payload);
 }
 
 void

@@ -402,7 +402,7 @@ BleBBManager::SendPacket(Ptr<Packet> packet, Mac48Address dest)
 }
 
 void
-BleBBManager::SetupAdvEvent(Time advInterval, Ptr<Packet> payload)
+BleBBManager::SetupAdvEvent(Time advInterval, Time advWindow, Time advPeriod, Ptr<Packet> payload)
 {
     NS_LOG_FUNCTION(this);
 
@@ -416,6 +416,8 @@ BleBBManager::SetupAdvEvent(Time advInterval, Ptr<Packet> payload)
     // Create and setup the advertising link manager
     m_advLinkManager = CreateObject<BleLinkManager>(); // last adv link manager will dispose
     m_advLinkManager->SetAdvInterval(advInterval);
+    m_advLinkManager->SetAdvWindow(advWindow);
+    m_advLinkManager->SetAdvPeriod(advPeriod);
     m_advLinkManager->SetBBManager(this);
     m_advLinkManager->SetupLinkManager(BleLinkManager::LL_PERIPHERAL_ROLE);
 
