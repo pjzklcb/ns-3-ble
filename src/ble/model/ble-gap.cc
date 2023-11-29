@@ -115,7 +115,7 @@ BleGap::GetTypeId()
                           "A uniform random variable to cause the initial ADV_IND starting time "
                           "(after simulation time 0) "
                           "to be distributed between 0 and the AdvInterval.",
-                          StringValue("ns3::UniformRandomVariable"),
+                          StringValue("ns3::UniformRandomVariable[Min=0|Max=600]"),
                           MakePointerAccessor(&BleGap::m_advJitter),
                           MakePointerChecker<UniformRandomVariable>())
             .AddAttribute("EnableAdvJitter",
@@ -173,7 +173,7 @@ BleGap::DoInitialize()
     if (IsDiscoverable())
     {
         uint64_t jitterMs =
-            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger(0, 600)) : 0;
+            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger()) : 0;
         NS_LOG_DEBUG("Scheduling initial advertising event for device "
                      << GetAddress() << " at time " << jitterMs << "ms");
         Simulator::Schedule(MilliSeconds(jitterMs), &BleGap::InitAdvEvent, this);
