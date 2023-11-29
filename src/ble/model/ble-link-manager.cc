@@ -486,7 +486,7 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
 
     if (m_state == ADVERTISING)
     {
-        Simulator::ScheduleNow(&BleLinkManager::StartAdvEvent, this);
+        Simulator::ScheduleNow(&BleLinkManager::StartAdvWindow, this);
     }
     else if (m_state == SCANNING || m_state == INITIATING)
     {
