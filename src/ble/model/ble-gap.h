@@ -327,7 +327,8 @@ class BleGap : public Object
     Time m_scanInterval;                 //!< scan interval
     std::set<Mac48Address> m_deviceList; //!< list of scanned discoverable devices' MAC addresses
 
-    bool m_enableAdvJitter; //!< flag whether the first ADV_IND should be generated at random time
+    bool m_enableAdvJitter;   //!< flag whether the first ADV_IND should be generated at random time
+    bool m_initConnMannually; //!< flag whether initiate the connection mannually
     Ptr<UniformRandomVariable>
         m_advJitter; //!< UniformRandomVariable to randomize the time of the first ADV_IND
     Ptr<UniformRandomVariable>

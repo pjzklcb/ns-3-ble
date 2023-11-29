@@ -127,7 +127,13 @@ BleGap::GetTypeId()
                           "Delay (in milliseconds) to be used prior to initiate a connection.",
                           StringValue("ns3::UniformRandomVariable[Min=3000|Max=3600]"),
                           MakePointerAccessor(&BleGap::m_initConnDelay),
-                          MakePointerChecker<RandomVariableStream>());
+                          MakePointerChecker<RandomVariableStream>())
+            .AddAttribute("InitConnectionManually",
+                          "Mannually initiate the connection instead of automatically connect "
+                          "after a random delay.",
+                          BooleanValue(false),
+                          MakeBooleanAccessor(&BleGap::m_initConnMannually),
+                          MakeBooleanChecker());
     return tid;
 }
 
@@ -165,10 +171,13 @@ BleGap::DoInitialize()
     else if (m_role == CENTRAL)
     {
         InitScanEvent();
-        uint64_t delayMs = m_initConnDelay->GetInteger();
-        NS_LOG_INFO("Try to setup connection with a device in the scanned list in " << delayMs
-                                                                                    << "ms");
-        Simulator::Schedule(MilliSeconds(delayMs), &BleGap::InitConnection, this);
+        if (!m_initConnMannually)
+        {
+            uint64_t delayMs = m_initConnDelay->GetInteger();
+            NS_LOG_INFO("Try to setup connection with a device in the scanned list in " << delayMs
+                                                                                        << "ms");
+            Simulator::Schedule(MilliSeconds(delayMs), &BleGap::InitConnection, this);
+        }
     }
 }
 
