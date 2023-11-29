@@ -302,6 +302,22 @@ class BleLinkManager : public Object
     void SetHopIncrement(uint8_t hopIncrement);
 
     /**
+     * \param winSize the advertising window size.
+     */
+    void SetAdvWindow(Time winSize);
+    /**
+     * \return the advertising window size.
+     */
+    Time GetAdvWindow() const;
+    /**
+     * \param winPeriod the advertising window period.
+     */
+    void SetAdvPeriod(Time winPeriod);
+    /**
+     * \return the advertising window period.
+     */
+    Time GetAdvPeriod() const;
+    /**
      * \param interval the interval between two ADV_INDs.
      */
     void SetAdvInterval(Time interval);
@@ -340,6 +356,15 @@ class BleLinkManager : public Object
 
   private:
     void DoDispose() override;
+
+    /**
+     * Start an advertising window.
+     */
+    void StartAdvWindow();
+    /**
+     * Terminate advertising window.
+     */
+    void EndAdvWindow();
 
     /**
      * Start an advertising event.
@@ -413,6 +438,10 @@ class BleLinkManager : public Object
     Ptr<BleLink> m_associatedLink;         //!< the associated link
 
     /// Advertising parameters
+    EventId m_advWinStart; //!< advertising window start
+    EventId m_advWinEnd;   //!< advertising window end
+    Time m_advWindow;      //!< advertising window size;
+    Time m_advPeriod;      //!< advertising window period; <= m_advWindow means always on
     EventId m_advStart;    //!< advertising start
     EventId m_advSubEvent; //!< advertising subevent on a particular channel
     EventId m_advEnd;      //!< advertising ends

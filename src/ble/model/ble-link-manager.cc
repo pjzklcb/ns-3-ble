@@ -55,6 +55,8 @@ BleLinkManager::BleLinkManager()
     : m_state(STANDBY),
       m_expectedRole(STANDBY_ROLE),
       m_advChMap({37, 38, 39}),
+      m_advWindow(Seconds(0)),
+      m_advPeriod(Seconds(0)),
       m_firstTxWindowDone(false),
       m_connEstablished(false),
       m_terminateTimer(false),
@@ -91,6 +93,8 @@ BleLinkManager::DoDispose()
         m_associatedLink->Dispose();
         m_associatedLink = nullptr;
     }
+    m_advWinStart.Cancel();
+    m_advWinEnd.Cancel();
     m_advStart.Cancel();
     m_advEnd.Cancel();
     m_advSubEvent.Cancel();
@@ -350,6 +354,32 @@ BleLinkManager::GetMyLastMD() const
 }
 
 void
+BleLinkManager::SetAdvWindow(Time winSize)
+{
+    NS_LOG_FUNCTION(this << winSize);
+    m_advWindow = winSize;
+}
+
+Time
+BleLinkManager::GetAdvWindow() const
+{
+    return m_advWindow;
+}
+
+void
+BleLinkManager::SetAdvPeriod(Time winPeriod)
+{
+    NS_LOG_FUNCTION(this << winPeriod);
+    m_advPeriod = winPeriod;
+}
+
+Time
+BleLinkManager::GetAdvPeriod() const
+{
+    return m_advPeriod;
+}
+
+void
 BleLinkManager::SetAdvInterval(Time interval)
 {
     NS_LOG_FUNCTION(this << interval);
@@ -467,9 +497,7 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
     else if (m_state == SLAVE)
     {
         // Cancel all the advertising events
-        m_advStart.Cancel();
-        m_advSubEvent.Cancel();
-        m_advEnd.Cancel();
+        EndAdvWindow();
         // remove the ADV_IND in the queue
         GetQueue()->Dequeue();
 
@@ -488,6 +516,33 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
         // STANDBY
         m_bbManager->SetActiveLinkManager(nullptr);
     }
+}
+
+void
+BleLinkManager::StartAdvWindow()
+{
+    NS_LOG_FUNCTION(this);
+
+    // Schedule the end window and next advertising window
+    if (m_advPeriod > m_advWindow)
+    {
+        Simulator::Schedule(m_advWindow, &BleLinkManager::EndAdvWindow, this);
+        Simulator::Schedule(m_advPeriod, &BleLinkManager::StartAdvWindow, this);
+    }
+
+    StartAdvEvent();
+}
+
+void
+BleLinkManager::EndAdvWindow()
+{
+    NS_LOG_FUNCTION(this);
+
+    m_advWinStart.Cancel();
+    m_advWinEnd.Cancel();
+    m_advStart.Cancel();
+    m_advEnd.Cancel();
+    m_advSubEvent.Cancel();
 }
 
 void
@@ -961,7 +1016,7 @@ BleLinkManager::ReceiveDataPdu(Ptr<const BlePhyChannelPdu> pdu)
     {
         NS_LOG_INFO("Connection established with device with address" << m_peerAddress);
         m_connEstablished = true;
-        // Cancel TX Window 
+        // Cancel TX Window
         m_txWindowStart.Cancel();
         m_txWindowEnd.Cancel();
         // Schedule the next connection event
