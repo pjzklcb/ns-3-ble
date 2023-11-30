@@ -172,8 +172,7 @@ BleGap::DoInitialize()
 
     if (IsDiscoverable())
     {
-        uint64_t jitterMs =
-            m_enableAdvJitter ? static_cast<uint64_t>(m_advJitter->GetInteger()) : 0;
+        uint32_t jitterMs = m_enableAdvJitter ? m_advJitter->GetInteger() : 0;
         NS_LOG_DEBUG("Scheduling initial advertising event for device "
                      << GetAddress() << " at time " << jitterMs << "ms");
         Simulator::Schedule(MilliSeconds(jitterMs), &BleGap::InitAdvEvent, this);
@@ -183,7 +182,7 @@ BleGap::DoInitialize()
         InitScanEvent();
         if (!m_initConnMannually)
         {
-            uint64_t delayMs = m_initConnDelay->GetInteger();
+            uint32_t delayMs = m_initConnDelay->GetInteger();
             NS_LOG_INFO("Try to setup connection with a device in the scanned list in " << delayMs
                                                                                         << "ms");
             Simulator::Schedule(MilliSeconds(delayMs), &BleGap::InitConnection, this);

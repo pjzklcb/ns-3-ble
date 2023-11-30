@@ -542,7 +542,6 @@ BleLinkManager::EndAdvWindow()
 {
     NS_LOG_FUNCTION(this);
 
-    m_advWinEnd.Cancel();
     m_advStart.Cancel();
     m_advEnd.Cancel();
     m_advSubEvent.Cancel();
