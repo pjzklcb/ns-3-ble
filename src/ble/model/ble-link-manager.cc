@@ -526,8 +526,8 @@ BleLinkManager::StartAdvWindow()
     // Schedule the end window and next advertising window
     if (m_advPeriod > m_advWindow)
     {
-        Simulator::Schedule(m_advWindow, &BleLinkManager::EndAdvWindow, this);
-        Simulator::Schedule(m_advPeriod, &BleLinkManager::StartAdvWindow, this);
+        m_advWinEnd = Simulator::Schedule(m_advWindow, &BleLinkManager::EndAdvWindow, this);
+        m_advWinStart = Simulator::Schedule(m_advPeriod, &BleLinkManager::StartAdvWindow, this);
     }
 
     StartAdvEvent();
