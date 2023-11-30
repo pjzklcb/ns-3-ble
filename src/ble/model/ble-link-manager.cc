@@ -497,7 +497,11 @@ BleLinkManager::SetupLinkManager(BleLinkManager::Role role)
     else if (m_state == SLAVE)
     {
         // Cancel all the advertising events
-        EndAdvWindow();
+        m_advWinStart.Cancel();
+        m_advWinEnd.Cancel();
+        m_advStart.Cancel();
+        m_advEnd.Cancel();
+        m_advSubEvent.Cancel();
         // remove the ADV_IND in the queue
         GetQueue()->Dequeue();
 
@@ -538,7 +542,6 @@ BleLinkManager::EndAdvWindow()
 {
     NS_LOG_FUNCTION(this);
 
-    m_advWinStart.Cancel();
     m_advWinEnd.Cancel();
     m_advStart.Cancel();
     m_advEnd.Cancel();
